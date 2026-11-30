@@ -6,6 +6,7 @@ import cc.swelink.events.ModuleToggleEvent;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.settings.BindModeSetting;
 import cc.swelink.systems.modules.client.ClickGuiModule;
+import cc.swelink.systems.modules.client.FlagDetectorModule;
 import cc.swelink.systems.modules.client.HudEditorModule;
 import cc.swelink.systems.modules.combat.AimbotModule;
 import cc.swelink.systems.modules.combat.BowBotModule;
@@ -182,6 +183,7 @@ public class ModuleManager {
         register(new FastPlaceModule());
         register(new OptimizerModule());
         register(new AntiResourcePackModule());
+        register(new FlagDetectorModule());
         register(new MultiActionsModule());
         register(new TimerModule());
         register(rotationVisuals);

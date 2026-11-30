@@ -47,6 +47,7 @@ import cc.swelink.systems.modules.combat.PearlGrapplerModule;
 import cc.swelink.systems.modules.movement.TargetStrafeModule;
 import cc.swelink.systems.modules.movement.NoJumpDelayModule;
 import cc.swelink.systems.modules.movement.AutoElyModule;
+import cc.swelink.systems.modules.player.AutoArmorModule;
 import cc.swelink.systems.modules.player.AutoExpModule;
 import cc.swelink.systems.modules.player.AutoMlgModule;
 import cc.swelink.systems.modules.player.ClutchModule;
@@ -167,6 +168,7 @@ public class ModuleManager {
         register(new MiddleClickFriendModule());
         register(new AutoMlgModule());
         register(new AutoExpModule());
+        register(new AutoArmorModule());
         register(new ClutchModule());
         register(omnisprint);
         register(new SpeedModule());

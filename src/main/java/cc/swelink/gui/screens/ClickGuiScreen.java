@@ -438,8 +438,8 @@ public class ClickGuiScreen extends Screen {
         renderer.opacity(opacity);
         try {
             if (ClickGuiStyle.glass()) {
-                renderer.blur.frostedGlass(renderer, Glass.HUD, panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS,
-                        ThemeColors.hudPanel());
+                renderer.blur.frostedGlass(renderer, Glass.HUD, panel.x + 0.5f, top + 0.5f, PANEL_WIDTH - 1, height - 1,
+                        PANEL_RADIUS - 0.5f, ThemeColors.hudPanel());
             }
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
                 renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, bodyColor());

@@ -21,7 +21,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -49,8 +48,7 @@ public final class ConfigManager {
     public void init() {
         try {
             Files.createDirectories(directory);
-        } catch (IOException error) {
-            LoggerFactory.getLogger(ConfigManager.class).error("Could not create the Paradox config directory", error);
+        } catch (IOException ignored) {
         }
     }
 
@@ -70,8 +68,7 @@ public final class ConfigManager {
     public void autosave() {
         try {
             save(autosaveFile());
-        } catch (IOException | RuntimeException error) {
-            LoggerFactory.getLogger(ConfigManager.class).error("Could not autosave the Paradox config", error);
+        } catch (IOException | RuntimeException ignored) {
         }
     }
 
@@ -79,8 +76,7 @@ public final class ConfigManager {
         if (!Files.isRegularFile(autosaveFile(), LinkOption.NOFOLLOW_LINKS)) return;
         try {
             load(autosaveFile(), false);
-        } catch (IOException | RuntimeException error) {
-            LoggerFactory.getLogger(ConfigManager.class).error("Could not load the Paradox autosave", error);
+        } catch (IOException | RuntimeException ignored) {
         }
     }
 

@@ -6,7 +6,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.world.entity.player.Player;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -35,8 +34,7 @@ public final class Friends {
             if (Files.size(file) > 1_048_576) throw new IOException("Friends file is too large");
             var friends = JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonArray("friends");
             for (var entry : friends) add(entry.getAsString(), false);
-        } catch (IOException | RuntimeException error) {
-            LoggerFactory.getLogger(Friends.class).error("Could not load the Paradox friends list", error);
+        } catch (IOException | RuntimeException ignored) {
         }
     }
 
@@ -86,8 +84,7 @@ public final class Friends {
             } finally {
                 Files.deleteIfExists(temporary);
             }
-        } catch (IOException error) {
-            LoggerFactory.getLogger(Friends.class).error("Could not save the Paradox friends list", error);
+        } catch (IOException ignored) {
         }
     }
 }

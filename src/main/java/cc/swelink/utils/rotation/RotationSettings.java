@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 public final class RotationSettings {
     private static final float MAX_DEGREES_PER_TICK = 180;
-    private final IntSetting speed = new IntSetting("Speed", 100, 1, 100).bounded();
+    private final IntSetting speed = new IntSetting("Rotation Speed", 100, 1, 100).bounded();
     private final ModeSetting rotationMode = new ModeSetting("Rotation", "Linear", "Interpolated", "Linear");
     private final BooleanSetting silent = new BooleanSetting("Silent", true);
     private final MoveFixSettings correction;

@@ -22,6 +22,15 @@ final class AnimatedInput {
     private boolean selecting;
     private float[] positions = new float[1];
     private long editedAt;
+    private final float fontSize;
+
+    AnimatedInput() {
+        this(UiTokens.TEXT_BODY);
+    }
+
+    AnimatedInput(float fontSize) {
+        this.fontSize = fontSize;
+    }
 
     void edited() {
         editedAt = System.nanoTime();
@@ -67,7 +76,7 @@ final class AnimatedInput {
         for (int index = 1; index <= value.length(); index++) {
             positions[index] = Character.isLowSurrogate(value.charAt(index - 1)) || index == value.length()
                     || !Character.isLowSurrogate(value.charAt(index))
-                    ? renderer.text.measure(value.substring(0, index), 13).width() : positions[index - 1];
+                    ? renderer.text.measure(value.substring(0, index), fontSize).width() : positions[index - 1];
         }
         float centerY = y + height / 2;
         float baseOpacity = renderer.opacity();
@@ -79,7 +88,7 @@ final class AnimatedInput {
                 renderer.opacity(baseOpacity);
             }
             int cursor = input.getCursorPosition();
-            float caret = renderer.text.measure(value.substring(0, cursor), 13).width();
+            float caret = renderer.text.measure(value.substring(0, cursor), fontSize).width();
             float offset = scrollMotion.update(Math.max(0, caret - width + 4), 22, delta);
             String selected = input.getHighlighted();
             boolean hasSelection = focused && !selected.isEmpty();
@@ -88,7 +97,7 @@ final class AnimatedInput {
                 if (end > value.length() || !value.substring(cursor, end).equals(selected)) {
                     end = Math.max(0, cursor - selected.length());
                 }
-                float other = renderer.text.measure(value.substring(0, end), 13).width();
+                float other = renderer.text.measure(value.substring(0, end), fontSize).width();
                 float left = Math.min(caret, other);
                 float right = Math.max(caret, other);
                 if (!selecting) {
@@ -105,8 +114,8 @@ final class AnimatedInput {
             float selectionAlpha = selectionPresence.update(hasSelection ? 1 : 0, 22, delta);
             if (selectionAlpha > 0.001f) {
                 renderer.opacity(baseOpacity * selectionAlpha);
-                renderer.sdf.roundedRect(x + 1 + selectionStart.value() - offset, centerY - 9,
-                        Math.max(0, selectionEnd.value() - selectionStart.value()), 18, 3, ARGB.color(0x50, accent));
+                renderer.sdf.roundedRect(x + 1 + selectionStart.value() - offset, centerY - (fontSize + 5) / 2,
+                        Math.max(0, selectionEnd.value() - selectionStart.value()), fontSize + 5, 3, ARGB.color(0x50, accent));
                 renderer.opacity(baseOpacity);
             }
             int index = 0;
@@ -141,7 +150,7 @@ final class AnimatedInput {
                 float idle = Math.max(0, (System.nanoTime() - editedAt) * 1e-9f - 0.5f);
                 float blink = 0.65f + 0.35f * (float) Math.cos(idle * Math.PI * 2);
                 renderer.opacity(baseOpacity * blink * cursorAlpha);
-                renderer.sdf.roundedRect(x + 1 + cursorX, centerY - 7, 1, 14, 0.5f, accent);
+                renderer.sdf.roundedRect(x + 1 + cursorX, centerY - (fontSize + 1) / 2, 1, fontSize + 1, 0.5f, accent);
             }
         } finally {
             renderer.opacity(baseOpacity);
@@ -161,8 +170,8 @@ final class AnimatedInput {
         selecting = false;
     }
 
-    private static void label(Renderer2D renderer, String text, float x, float centerY, int color) {
-        renderer.text.draw(text, x, centerY - renderer.text.lineHeight(UiTokens.TEXT_BODY) / 2, UiTokens.TEXT_BODY, color);
+    private void label(Renderer2D renderer, String text, float x, float centerY, int color) {
+        renderer.text.draw(text, x, centerY - renderer.text.lineHeight(fontSize) / 2, fontSize, color);
     }
 
     private static final class Glyph {

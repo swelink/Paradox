@@ -126,7 +126,7 @@ public final class ConfigPanel {
     }
 
     private void drawCreateRow(Renderer2D renderer, float mouseX, float mouseY, int accent) {
-        strip(renderer, y, ROW_HEIGHT, ClickGuiStyle.PANEL_INSET);
+        strip(renderer, y, ROW_HEIGHT, ClickGuiStyle.insetFill());
         String value = name.getValue().strip();
         boolean canCreate = !value.isEmpty() && !configs.contains(value);
         float labelWidth = renderer.text.measure("Create", ACTION_FONT).width();

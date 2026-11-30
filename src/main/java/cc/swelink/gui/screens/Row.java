@@ -24,7 +24,11 @@ record Row(Module module, Setting<?> setting, float amount, float groupOffset, f
     }
 
     static Row module(Module module, float height) {
-        return new Row(module, null, 1, 0, 0, false, null, false, height);
+        return module(module, height, 1);
+    }
+
+    static Row module(Module module, float height, float amount) {
+        return new Row(module, null, amount, 0, 0, false, null, false, height);
     }
 
     static Row spacing(Module module, float amount) {

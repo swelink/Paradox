@@ -2,6 +2,8 @@ package cc.swelink.gui.screens;
 
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.systems.modules.render.PostProcessingModule;
+import net.minecraft.util.ARGB;
 
 public final class ClickGuiStyle {
     static final float CARD_RADIUS = UiTokens.RADIUS_PANEL;
@@ -14,7 +16,8 @@ public final class ClickGuiStyle {
     static final float PICKER_HEIGHT = 104;
     static final int PANEL_BODY = 0xE01F1F1F;
     static final int PANEL_INSET = 0xE01A1A1A;
-    static final int GLASS_BACKING = 0xFF101010;
+    static final int GLASS_BODY = 0xD81F1F1F;
+    static final int GLASS_INSET = 0xE0161616;
     static final int CONTROL = 0xFF161616;
     static final int CONTROL_DARK = 0xFF121212;
     static final int TRACK = 0xFF3A3A3A;
@@ -45,5 +48,17 @@ public final class ClickGuiStyle {
     }
 
     private ClickGuiStyle() {
+    }
+
+    static boolean glass() {
+        return PostProcessingModule.active();
+    }
+
+    static int bodyFill() {
+        return glass() ? GLASS_BODY : ARGB.opaque(PANEL_BODY);
+    }
+
+    static int insetFill() {
+        return glass() ? GLASS_INSET : ARGB.opaque(PANEL_INSET);
     }
 }

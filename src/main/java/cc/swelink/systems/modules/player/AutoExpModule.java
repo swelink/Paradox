@@ -7,6 +7,7 @@ import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.PercentSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.SlotSelection;
@@ -18,6 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -40,6 +42,7 @@ public final class AutoExpModule extends Module {
     private int switchedAt;
     private int thrownAt = Integer.MIN_VALUE / 2;
     private int finishedAt = -1;
+    private int startBottles;
 
     public AutoExpModule() {
         super("AutoExp", "Throws exp to repair armor", Category.PLAYER);
@@ -64,6 +67,23 @@ public final class AutoExpModule extends Module {
     public void tick(Minecraft client) {
         if (hand == null || finishedAt >= 0 || !ready(client)) return;
         rotations.request(client, new Rotation(client.player.getYRot(), DOWN), PRIORITY);
+        showBottles(client.player);
+    }
+
+    private void showBottles(LocalPlayer player) {
+        int bottles = bottles(player);
+        startBottles = Math.max(startBottles, bottles);
+        Paradox.MODULES.get(DynamicIslandModule.class).counter("autoexp", name(), bottles, startBottles, "");
+    }
+
+    private static int bottles(LocalPlayer player) {
+        var inventory = player.getInventory();
+        int count = player.getOffhandItem().is(Items.EXPERIENCE_BOTTLE) ? player.getOffhandItem().getCount() : 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (stack.is(Items.EXPERIENCE_BOTTLE)) count += stack.getCount();
+        }
+        return count;
     }
 
     @Override
@@ -103,6 +123,7 @@ public final class AutoExpModule extends Module {
 
     private void start(Minecraft client) {
         var player = client.player;
+        startBottles = 0;
         if (player.getOffhandItem().is(Items.EXPERIENCE_BOTTLE)) {
             hand = InteractionHand.OFF_HAND;
             switchedAt = ticks - switchDelay.get();

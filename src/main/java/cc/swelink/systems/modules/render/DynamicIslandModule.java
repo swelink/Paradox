@@ -96,6 +96,28 @@ public final class DynamicIslandModule extends Module implements PlacedHudElemen
         notice.accent = false;
     }
 
+    public void alert(String key, String title, String detail) {
+        if (muted || !isEnabled()) return;
+        var notice = post(key, title);
+        notice.detail = detail;
+        notice.accent = true;
+    }
+
+    public void counter(String key, String title, long value, long limit, String unit) {
+        if (muted || !isEnabled()) return;
+        var notice = current.get(key);
+        if (notice == null) {
+            notice = post(key, title);
+            notice.accent = false;
+        }
+        notice.timed = true;
+        notice.finished = false;
+        notice.unit = unit;
+        notice.countdownLimit = Math.max(1, limit);
+        notice.countdown = Math.clamp(value, 0, notice.countdownLimit);
+        notice.expires = System.nanoTime() + DURATION;
+    }
+
     public void mute(boolean muted) {
         this.muted = muted;
     }

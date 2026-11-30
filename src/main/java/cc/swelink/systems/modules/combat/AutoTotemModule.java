@@ -1,10 +1,13 @@
 package cc.swelink.systems.modules.combat;
 
 import cc.swelink.events.EventHandler;
+import cc.swelink.events.IncomingPacketEvent;
 import cc.swelink.events.InputEvent;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.events.PacketSentEvent;
+import cc.swelink.Paradox;
 import cc.swelink.mixin.AbstractContainerScreenInvoker;
+import cc.swelink.mixin.EntityEventPacketAccessor;
 import cc.swelink.mixin.MouseHandlerAccessor;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.settings.BooleanSetting;
@@ -13,11 +16,14 @@ import cc.swelink.settings.MillisecondsSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.time.GameTime;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -37,6 +43,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class AutoTotemModule extends Module {
     private static final int TOTEMGUARD_SPREAD = 200;
+    private static final byte TOTEM_POP = 35;
+    private static final int POP_SETTLE_TICKS = 2;
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "TotemGuard"));
     private final BooleanSetting offhand = addSetting(new BooleanSetting("Offhand", true));
     private final BooleanSetting silent = addSetting(new BooleanSetting("Silent", false));
@@ -64,6 +72,8 @@ public final class AutoTotemModule extends Module {
     private boolean releasedKeys;
     private boolean grimHold;
     private boolean closedThisTick;
+    private int maxTotems;
+    private int popTicks = -1;
     private long wait;
     private Slot target;
     private int destination = -1;
@@ -86,6 +96,7 @@ public final class AutoTotemModule extends Module {
     @Override
     public void tick(Minecraft client) {
         var player = client.player;
+        if (player != null) trackTotems(player);
         if (player == null || client.gameMode == null || !player.isAlive() || player.isSpectator()
                 || player.isCreative() || client.gameMode.isServerControlledInventory()) {
             reset(client);
@@ -337,6 +348,24 @@ public final class AutoTotemModule extends Module {
     private boolean still() {
         return !sentSprint && !sentInput.forward() && !sentInput.backward() && !sentInput.left() && !sentInput.right()
                 && !sentInput.jump() && !sentInput.shift();
+    }
+
+    private void trackTotems(LocalPlayer player) {
+        int totems = player.getInventory().countItem(Items.TOTEM_OF_UNDYING);
+        maxTotems = Math.max(maxTotems, totems);
+        if (popTicks < 0 || --popTicks > 0) return;
+        popTicks = -1;
+        Paradox.MODULES.get(DynamicIslandModule.class).counter("autototem", name(), totems, maxTotems, "");
+    }
+
+    @EventHandler
+    private void onIncoming(IncomingPacketEvent event) {
+        var player = Minecraft.getInstance().player;
+        if (player != null && event.packet() instanceof ClientboundEntityEventPacket entityEvent
+                && entityEvent.getEventId() == TOTEM_POP
+                && ((EntityEventPacketAccessor) entityEvent).paradox$entityId() == player.getId()) {
+            popTicks = POP_SETTLE_TICKS;
+        }
     }
 
     @EventHandler

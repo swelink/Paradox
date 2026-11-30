@@ -13,6 +13,7 @@ import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.movement.ElytraBoostModule;
+import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.AttributeSwap;
@@ -34,6 +35,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
@@ -76,6 +78,7 @@ public final class DiveMaceModule extends Module {
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private LocalPlayer owner;
     private State state = State.IDLE;
+    private int startRockets;
     private Player target;
     private boolean swapped;
     private int originalSlot = -1;
@@ -123,6 +126,7 @@ public final class DiveMaceModule extends Module {
         var player = client.player;
         if (player == null || player != owner || client.level == null || client.gameMode == null
                 || !Gameplay.focused(client) || !validTarget(client, target)) return;
+        if (state != State.IDLE) showRockets(player);
         switch (state) {
             case TAKEOFF -> aim(client, launching(player) ? lookAtTarget(client) : new Rotation(lookAtTarget(client).yaw(), CLIMB_PITCH));
             case CLIMB -> {
@@ -204,6 +208,23 @@ public final class DiveMaceModule extends Module {
         takeoffWait = 0;
         Paradox.MODULES.get(StickyTargetModule.class).attacked(client, found.getId());
         state = State.TAKEOFF;
+        startRockets = 0;
+    }
+
+    private void showRockets(LocalPlayer player) {
+        int rockets = rockets(player);
+        startRockets = Math.max(startRockets, rockets);
+        Paradox.MODULES.get(DynamicIslandModule.class).counter("divemace", name(), rockets, startRockets, "");
+    }
+
+    private static int rockets(LocalPlayer player) {
+        var inventory = player.getInventory();
+        int count = player.getOffhandItem().is(Items.FIREWORK_ROCKET) ? player.getOffhandItem().getCount() : 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (stack.is(Items.FIREWORK_ROCKET)) count += stack.getCount();
+        }
+        return count;
     }
 
     private boolean equipped(Minecraft client) {

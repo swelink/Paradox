@@ -1,5 +1,6 @@
 package cc.swelink.systems.modules.player;
 
+import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.PreTickEvent;
@@ -8,6 +9,7 @@ import cc.swelink.settings.HeartsSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.player.FallPrediction;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.world.BlockInteractionController;
@@ -15,6 +17,7 @@ import cc.swelink.utils.world.BlockPlacement;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.BlockHitResult;
@@ -31,6 +34,7 @@ public final class ClutchModule extends Module {
     private static final int ROTATION_PRIORITY = 9;
     private static final float VERTICAL_WEIGHT = 0.25f;
     private static final double MIN_DROP = 0.6;
+    private static final int SESSION_GAP_TICKS = 20;
     private final HeartsSetting maxDamage = addSetting(new HeartsSetting("Max damage", 0, 0, 40));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final BlockInteractionController<BlockPlacement.Target> interaction = new BlockInteractionController<>(
@@ -73,6 +77,9 @@ public final class ClutchModule extends Module {
     };
 
     private double groundY = Double.NaN;
+    private boolean active;
+    private int lastActiveTick = Integer.MIN_VALUE;
+    private int startBlocks;
 
     private record Spot(BlockPos position, double score) {
     }
@@ -85,6 +92,20 @@ public final class ClutchModule extends Module {
     @Override
     public void tick(Minecraft client) {
         interaction.tick(client);
+        if (active && client.player != null) showBlocks(client.player.tickCount, client.player.getInventory());
+        active = false;
+    }
+
+    private void showBlocks(int tick, Inventory inventory) {
+        int blocks = 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (BlockPlacement.placeable(stack)) blocks += stack.getCount();
+        }
+        boolean continuing = tick - lastActiveTick >= 0 && tick - lastActiveTick <= SESSION_GAP_TICKS;
+        startBlocks = continuing ? Math.max(startBlocks, blocks) : blocks;
+        lastActiveTick = tick;
+        Paradox.MODULES.get(DynamicIslandModule.class).counter("clutch", name(), blocks, startBlocks, "");
     }
 
     @Override
@@ -108,6 +129,7 @@ public final class ClutchModule extends Module {
             return null;
         }
         if (!unsafe(client)) return null;
+        active = true;
         var inventory = player.getInventory();
         var item = BlockPlacement.placeableItem(inventory);
         if (item == null) return null;

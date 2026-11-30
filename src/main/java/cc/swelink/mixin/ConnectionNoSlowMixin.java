@@ -3,6 +3,7 @@ package cc.swelink.mixin;
 import cc.swelink.utils.network.GameConnection;
 import cc.swelink.Paradox;
 import cc.swelink.systems.modules.movement.NoSlowModule;
+import cc.swelink.systems.modules.movement.NoWebModule;
 import cc.swelink.utils.combat.ShieldStates;
 import cc.swelink.utils.player.ServerMoves;
 
@@ -25,6 +26,7 @@ public abstract class ConnectionNoSlowMixin {
         if (!paradox$game()) return;
         Paradox.MODULES.get(NoSlowModule.class).tracker().arrived(packet);
         ServerMoves.INSTANCE.arrived(packet);
+        Paradox.MODULES.get(NoWebModule.class).webs().arrived(packet);
         ShieldStates.INSTANCE.arrived(packet);
     }
 
@@ -33,6 +35,7 @@ public abstract class ConnectionNoSlowMixin {
         if (!paradox$game()) return;
         Paradox.MODULES.get(NoSlowModule.class).tracker().sent(packet);
         ServerMoves.INSTANCE.sent(packet);
+        Paradox.MODULES.get(NoWebModule.class).webs().sent(packet);
     }
 
     @Unique

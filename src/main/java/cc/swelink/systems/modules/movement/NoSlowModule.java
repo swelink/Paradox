@@ -1,5 +1,6 @@
 package cc.swelink.systems.modules.movement;
 
+import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.settings.ModeSetting;
@@ -40,6 +41,7 @@ public final class NoSlowModule extends Module {
     public boolean itemSlowdown(LocalPlayer player, boolean using) {
         if (!isEnabled() || !grim()) return using;
         if (player.isPassenger() || player.isFallFlying()) return using;
+        if (Paradox.MODULES.get(NoWebModule.class).recentlyInWebs()) return using;
         if (!using && !tracker.grimSlowed()) return false;
         if (!tracker.mayGoFast()) return true;
         if (!player.onGround() && landsThisTick(player)) return true;

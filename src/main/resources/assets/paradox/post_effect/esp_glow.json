@@ -1,5 +1,9 @@
 {
   "targets": {
+    "esp_body": {},
+    "vanilla_body": {},
+    "vanilla_a": {},
+    "vanilla_b": {},
     "glow_mask": {},
     "glow_h1": {},
     "glow_v1": {},
@@ -10,11 +14,102 @@
   "passes": [
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/glow_mask",
+      "fragment_shader": "paradox:post/esp_body",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "minecraft:entity_outline"
+        }
+      ],
+      "output": "esp_body"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/vanilla_body",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:entity_outline"
+        }
+      ],
+      "output": "vanilla_body"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "minecraft:post/entity_sobel",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "vanilla_body"
+        }
+      ],
+      "output": "vanilla_a"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "minecraft:post/entity_outline_box_blur",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "vanilla_a",
+          "bilinear": true
+        }
+      ],
+      "output": "vanilla_b",
+      "uniforms": {
+        "BlurConfig": [
+          {
+            "name": "BlurDir",
+            "type": "vec2",
+            "value": [
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "name": "Radius",
+            "type": "float",
+            "value": 2.0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "minecraft:post/entity_outline_box_blur",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "vanilla_b",
+          "bilinear": true
+        }
+      ],
+      "output": "vanilla_a",
+      "uniforms": {
+        "BlurConfig": [
+          {
+            "name": "BlurDir",
+            "type": "vec2",
+            "value": [
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Radius",
+            "type": "float",
+            "value": 2.0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/glow_mask",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "esp_body"
         }
       ],
       "output": "glow_mask"
@@ -737,7 +832,7 @@
       "inputs": [
         {
           "sampler_name": "In",
-          "target": "minecraft:entity_outline"
+          "target": "esp_body"
         },
         {
           "sampler_name": "Glow",
@@ -775,28 +870,18 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "minecraft:post/blit",
+      "fragment_shader": "paradox:post/esp_merge",
       "inputs": [
         {
-          "sampler_name": "In",
+          "sampler_name": "Esp",
           "target": "glow_composite"
+        },
+        {
+          "sampler_name": "Vanilla",
+          "target": "vanilla_a"
         }
       ],
-      "output": "minecraft:entity_outline",
-      "uniforms": {
-        "BlitConfig": [
-          {
-            "name": "ColorModulate",
-            "type": "vec4",
-            "value": [
-              1.0,
-              1.0,
-              1.0,
-              1.0
-            ]
-          }
-        ]
-      }
+      "output": "minecraft:entity_outline"
     }
   ]
 }

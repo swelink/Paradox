@@ -20,7 +20,15 @@ public final class GlowEsp extends EspMode {
 
     public int color(Entity entity, float partialTicks) {
         int color = module.color();
-        return hurt.get() ? TargetEspRenderer.hurtColor(entity, color, partialTicks) : color;
+        return tag(hurt.get() ? TargetEspRenderer.hurtColor(entity, color, partialTicks) : color);
+    }
+
+    private static int tag(int color) {
+        int red = color >>> 16 & 255;
+        if (red % 85 == 0) {
+            red = red == 255 ? 254 : red + 1;
+        }
+        return color & 0xFF00FFFF | red << 16;
     }
 
     public void configure(PostChain chain) {

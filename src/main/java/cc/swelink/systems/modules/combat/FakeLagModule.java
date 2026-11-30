@@ -130,10 +130,6 @@ public final class FakeLagModule extends Module {
         if (isEnabled() || !packets.isEmpty()) flush(true);
     }
 
-    public boolean releasingNow() {
-        return releasing;
-    }
-
     public boolean isQueued(Packet<?> packet) {
         return packets.any(outgoing -> outgoing.packet == packet);
     }

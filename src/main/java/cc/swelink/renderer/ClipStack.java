@@ -37,6 +37,7 @@ public final class ClipStack implements AutoCloseable {
     }
 
     private QuadClip.Shape screenShape(float x, float y, float width, float height, float radius) {
+        radius = SdfPipeline.corner(radius, width, height);
         var pose = graphics.pose();
         var topLeft = new Vector2f(x, y).mulPosition(pose);
         var bottomRight = new Vector2f(x + width, y + height).mulPosition(pose);

@@ -173,12 +173,7 @@ public final class SdfPipeline {
         float x2 = Math.min(x + width + padding, right);
         float y2 = Math.min(y + height + padding, bottom);
         int encodedRadius = fixed(Math.clamp(radius, 0, Math.min(width, height) / 2));
-        renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), x1, y1, x2 - x1, y2 - y1, (vertices, pose) -> {
-            vertex(vertices, pose, x1, y1, x1 - x, y1 - y, width, height, encodedRadius, 0, 0, shapeType, color);
-            vertex(vertices, pose, x1, y2, x1 - x, y2 - y, width, height, encodedRadius, 0, 0, shapeType, color);
-            vertex(vertices, pose, x2, y2, x2 - x, y2 - y, width, height, encodedRadius, 0, 0, shapeType, color);
-            vertex(vertices, pose, x2, y1, x2 - x, y1 - y, width, height, encodedRadius, 0, 0, shapeType, color);
-        });
+        quad(x, y, width, height, encodedRadius, 0, 0, shapeType, color, x1, y1, x2, y2);
     }
 
     public void roundLine(float x1, float y1, float x2, float y2, float thickness, int color) {
@@ -227,12 +222,20 @@ public final class SdfPipeline {
         float y1 = Math.max(y - padding, top);
         float x2 = Math.min(x + width + padding, right);
         float y2 = Math.min(y + height + padding, bottom);
-        renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), x1, y1, x2 - x1, y2 - y1, (vertices, pose) -> {
-            vertex(vertices, pose, x1, y1, x1 - x, y1 - y, width, height, encodedRadius, encodedBorder, encodedSigma, shapeType, color);
-            vertex(vertices, pose, x1, y2, x1 - x, y2 - y, width, height, encodedRadius, encodedBorder, encodedSigma, shapeType, color);
-            vertex(vertices, pose, x2, y2, x2 - x, y2 - y, width, height, encodedRadius, encodedBorder, encodedSigma, shapeType, color);
-            vertex(vertices, pose, x2, y1, x2 - x, y1 - y, width, height, encodedRadius, encodedBorder, encodedSigma, shapeType, color);
-        });
+        quad(x, y, width, height, encodedRadius, encodedBorder, encodedSigma, shapeType, color, x1, y1, x2, y2);
+    }
+
+    private void quad(float x, float y, float width, float height, int radius, int border, int sigma, int shapeType,
+                      int color, float x1, float y1, float x2, float y2) {
+        if (!(x2 > x1 && y2 > y1)) return;
+        var shapes = renderer.clips.shapes();
+        renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), x1, y1, x2 - x1, y2 - y1, (vertices, pose) ->
+                QuadClip.rects(pose, shapes, x1, y1, x2, y2, (left, top, right, bottom, a00, a01, a11, a10) -> {
+                    vertex(vertices, pose, left, top, left - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a00));
+                    vertex(vertices, pose, left, bottom, left - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a01));
+                    vertex(vertices, pose, right, bottom, right - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a11));
+                    vertex(vertices, pose, right, top, right - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a10));
+                }));
     }
 
     private static void vertex(VertexConsumer vertices, Matrix3x2fc pose, float x, float y, float localX, float localY,

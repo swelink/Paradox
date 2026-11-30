@@ -131,12 +131,14 @@ public final class Renderer2D implements AutoCloseable {
     private void colorControl(float x, float y, float width, float height, float radius, int color, int type) {
         if (!packable(x, y, width, height)) return;
         int w = Math.round(width * 16), h = Math.round(height * 16), r = Math.round(SdfPipeline.corner(radius, width, height) * 16);
-        submit(type == 10 ? Pipelines.HUE_BAR : Pipelines.COLOR_FIELD, TextureSetup.noTexture(), x, y, width, height, (vertices, pose) -> {
-            gradientVertex(vertices, pose, x, y, 0, 0, w, h, r, color);
-            gradientVertex(vertices, pose, x, y + height, 0, height, w, h, r, color);
-            gradientVertex(vertices, pose, x + width, y + height, width, height, w, h, r, color);
-            gradientVertex(vertices, pose, x + width, y, width, 0, w, h, r, color);
-        });
+        var shapes = clips.shapes();
+        submit(type == 10 ? Pipelines.HUE_BAR : Pipelines.COLOR_FIELD, TextureSetup.noTexture(), x, y, width, height, (vertices, pose) ->
+                QuadClip.rects(pose, shapes, x, y, x + width, y + height, (left, top, right, bottom, a00, a01, a11, a10) -> {
+                    gradientVertex(vertices, pose, left, top, left - x, top - y, w, h, r, QuadClip.fade(color, a00));
+                    gradientVertex(vertices, pose, left, bottom, left - x, bottom - y, w, h, r, QuadClip.fade(color, a01));
+                    gradientVertex(vertices, pose, right, bottom, right - x, bottom - y, w, h, r, QuadClip.fade(color, a11));
+                    gradientVertex(vertices, pose, right, top, right - x, top - y, w, h, r, QuadClip.fade(color, a10));
+                }));
     }
 
     private static float[] edgeBox(Matrix3x2fc pose, float x, float y, float width, float height, float pixelScale) {

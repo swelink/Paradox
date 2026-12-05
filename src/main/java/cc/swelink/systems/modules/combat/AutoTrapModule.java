@@ -150,7 +150,8 @@ public final class AutoTrapModule extends Module {
     private static boolean inReach(Minecraft client, Player player) {
         Vec3 eyes = client.player.getEyePosition();
         double reach = client.player.blockInteractionRange();
-        return eyes.distanceToSqr(RotationUtils.nearestPoint(eyes, player.getBoundingBox())) <= reach * reach;
+        var box = Paradox.MODULES.get(BacktrackModule.class).serverBox(player);
+        return eyes.distanceToSqr(RotationUtils.nearestPoint(eyes, box)) <= reach * reach;
     }
 
     private static boolean usable(Minecraft client, Player player) {
@@ -158,8 +159,9 @@ public final class AutoTrapModule extends Module {
     }
 
     private List<Spot> plan(Minecraft client, Player player) {
-        var box = player.getBoundingBox();
-        int feetY = Mth.floor(player.getY() + 0.2);
+        var backtrack = Paradox.MODULES.get(BacktrackModule.class);
+        var box = backtrack.serverBox(player);
+        int feetY = Mth.floor(backtrack.serverPosition(player).y + 0.2);
         Set<Long> columns = new LinkedHashSet<>();
         for (int x = Mth.floor(box.minX + 1.0E-4); x <= Mth.floor(box.maxX - 1.0E-4); x++) {
             for (int z = Mth.floor(box.minZ + 1.0E-4); z <= Mth.floor(box.maxZ - 1.0E-4); z++) {

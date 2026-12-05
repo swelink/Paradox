@@ -4,12 +4,11 @@ import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.InteractionEvent;
 import cc.swelink.events.TargetRefreshEvent;
-import cc.swelink.settings.StepSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.player.Gameplay;
-import cc.swelink.utils.rotation.MoveFixSettings;
 import cc.swelink.utils.rotation.Rotation;
+import cc.swelink.utils.rotation.RotationSettings;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,8 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class SpinbotModule extends Module {
-    private final StepSetting speed = addSetting(new StepSetting("Speed", 90, 45, 90, 180));
-    private final MoveFixSettings correction = new MoveFixSettings(this::addSetting, () -> true);
+    private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private LocalPlayer spinningPlayer;
     private float yawOffset;
 
@@ -37,19 +35,24 @@ public final class SpinbotModule extends Module {
             spinningPlayer = player;
             yawOffset = 0;
         }
-        yawOffset = Mth.wrapDegrees(yawOffset + speed.get());
-        var rotation = new Rotation(Mth.wrapDegrees(player.getYRot() + yawOffset), 90);
-        Paradox.ROTATIONS.requestSilent(rotation, 180, -1, correction.get());
+        float step = rotations.degreesPerTick();
+        yawOffset = Mth.wrapDegrees(yawOffset + step);
+        float yaw = player.getYRot() + (rotations.silent() ? yawOffset : step);
+        rotations.request(client, new Rotation(Mth.wrapDegrees(yaw), 90), -1);
+    }
+
+    public boolean holdsLocalView() {
+        return isEnabled() && rotations.silent();
     }
 
     public void beforeInteraction(Minecraft client) {
-        if (isEnabled() && client.player != null && client.level != null && !Paradox.ROTATIONS.hasHigherPriority(-1)) {
-            Paradox.ROTATIONS.holdLocalRotation(client, correction.get());
+        if (holdsLocalView() && client.player != null && client.level != null && !Paradox.ROTATIONS.hasHigherPriority(-1)) {
+            rotations.holdLocalRotation(client);
         }
     }
 
     public void refreshLocalTarget(Minecraft client) {
-        if (!isEnabled() || client.player == null || client.level == null || Paradox.ROTATIONS.hasHigherPriority(-1)) {
+        if (!holdsLocalView() || client.player == null || client.level == null || Paradox.ROTATIONS.hasHigherPriority(-1)) {
             return;
         }
         client.hitResult = client.player.raycastHitResult(1, client.player);

@@ -138,7 +138,9 @@ public final class RotationManager {
         }
         appliedPriority = priority;
         if (lookRequest != null) {
-            Rotation next = RotationUtils.stepTowards(view, lookRequest.target, lookRequest.speed);
+            Rotation snapped = RotationUtils.snapToSensitivity(
+                    RotationUtils.stepTowards(view, lookRequest.target, lookRequest.speed), view);
+            Rotation next = new Rotation(snapped.yaw(), Math.clamp(snapped.pitch(), -90f, 90f));
             player.setYRot(next.yaw());
             player.setXRot(next.pitch());
             view = next;

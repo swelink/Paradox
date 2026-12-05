@@ -25,7 +25,7 @@ import java.util.function.Predicate;
 
 public final class RotationRaycast {
     public static Rotation interactionRotation(Minecraft client, float tickDelta) {
-        boolean local = Paradox.MODULES.get(SpinbotModule.class).isEnabled() && !Paradox.ROTATIONS.hasHigherPriority(-1)
+        boolean local = Paradox.MODULES.get(SpinbotModule.class).holdsLocalView() && !Paradox.ROTATIONS.hasHigherPriority(-1)
                 || Paradox.MODULES.get(OmnisprintModule.class).usesRotations(client) && !Paradox.ROTATIONS.hasHigherPriority(-2)
                 || Paradox.MODULES.get(SpeedModule.class).usesLocalTarget();
         var rotation = local ? null : Paradox.ROTATIONS.packetRotation();

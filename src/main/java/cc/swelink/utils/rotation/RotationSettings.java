@@ -67,17 +67,15 @@ public final class RotationSettings {
         float pitchDelta = target.pitch() - current.pitch();
         float yawStep = rotationStep(yawDelta);
         float pitchStep = rotationStep(pitchDelta);
-        if (silent.get()) {
-            var snapped = RotationUtils.snapToSensitivity(
-                    new Rotation(current.yaw() + yawStep, current.pitch() + pitchStep), current);
-            var snappedTarget = RotationUtils.snapToSensitivity(target, current);
-            float minimumStep = (float) RotationUtils.sensitivityStep();
-            if (snapped.yaw() == current.yaw() && snappedTarget.yaw() != current.yaw()) {
-                yawStep = Math.copySign(minimumStep, yawDelta);
-            }
-            if (snapped.pitch() == current.pitch() && snappedTarget.pitch() != current.pitch()) {
-                pitchStep = Math.copySign(minimumStep, pitchDelta);
-            }
+        var snapped = RotationUtils.snapToSensitivity(
+                new Rotation(current.yaw() + yawStep, current.pitch() + pitchStep), current);
+        var snappedTarget = RotationUtils.snapToSensitivity(target, current);
+        float minimumStep = (float) RotationUtils.sensitivityStep();
+        if (snapped.yaw() == current.yaw() && snappedTarget.yaw() != current.yaw()) {
+            yawStep = Math.copySign(minimumStep, yawDelta);
+        }
+        if (snapped.pitch() == current.pitch() && snappedTarget.pitch() != current.pitch()) {
+            pitchStep = Math.copySign(minimumStep, pitchDelta);
         }
         return new Rotation(current.yaw() + yawStep, current.pitch() + pitchStep);
     }
@@ -86,7 +84,7 @@ public final class RotationSettings {
         return Math.abs(difference) <= 0.001f ? difference : difference * (speed.get() / 100f);
     }
 
-    private float degreesPerTick() {
+    public float degreesPerTick() {
         return MAX_DEGREES_PER_TICK * speed.get() / 100f;
     }
 }

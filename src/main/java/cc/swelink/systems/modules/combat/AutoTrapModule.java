@@ -120,7 +120,7 @@ public final class AutoTrapModule extends Module {
         interaction.tick(client);
         if (trapping(client) && !interaction.hasTarget()) {
             var held = Paradox.ROTATIONS.packetRotation();
-            if (held != null) Paradox.ROTATIONS.requestSilent(held, 180, 5, true);
+            if (held != null) interaction.rotations().request(client, held, 5);
         }
     }
 

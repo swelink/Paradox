@@ -85,6 +85,7 @@ import cc.swelink.systems.modules.render.TargetHudModule;
 import cc.swelink.systems.modules.render.AmbienceModule;
 import cc.swelink.systems.modules.render.PostProcessingModule;
 import cc.swelink.systems.modules.render.BrutalModule;
+import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.WatermarkModule;
 import cc.swelink.systems.modules.render.TextHudModule;
@@ -206,6 +207,7 @@ public class ModuleManager {
         register(new FogModule());
         register(new PlaceModule());
         register(new TimeModule());
+        register(new FullbrightModule());
         register(new CapeModule());
         register(new TrajectoryModule());
         register(watermark);

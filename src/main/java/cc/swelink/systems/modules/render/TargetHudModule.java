@@ -171,7 +171,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     private void drawHud(Renderer2D renderer, AbstractClientPlayer player, float width, float health,
                          float trailingHealth, float damageAge, int edges, DigitAnimation healthDigits, float delta) {
         String name = player.getName().getString();
-        float radius = UiTokens.RADIUS_PANEL;
+        float radius = UiTokens.RADIUS_HUD;
         float headRadius = 6;
         renderer.blur.frostedGlass(renderer, Glass.HUD, 0, 0, width, HEIGHT, radius, ThemeColors.hudPanel(),
                 HEAD_PANEL_WIDTH, ThemeColors.hudHeader(), edges);
@@ -229,7 +229,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
 
     @Override
     public float cornerRadius() {
-        return UiTokens.RADIUS_PANEL;
+        return UiTokens.RADIUS_HUD;
     }
 
     @Override

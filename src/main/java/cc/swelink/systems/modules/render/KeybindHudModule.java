@@ -38,7 +38,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
     private static final float BIND_GAP = 14;
     private static final float MAX_BIND_WIDTH = 90;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float RADIUS = UiTokens.RADIUS_HUD;
     private final HudPlacement placement = new HudPlacement(1, 0.6f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final SpringAnimation widthMotion = new SpringAnimation();

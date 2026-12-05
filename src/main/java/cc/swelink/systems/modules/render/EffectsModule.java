@@ -42,7 +42,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
     private static final float TIMER_GAP = 12;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float CORNER_RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float CORNER_RADIUS = UiTokens.RADIUS_HUD;
     private static final int MUTED_TEXT = 0xFFB8B7BE;
     private final HudPlacement placement = new HudPlacement(1, 0.35f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();

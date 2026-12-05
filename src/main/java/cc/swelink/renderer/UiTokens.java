@@ -10,6 +10,7 @@ public final class UiTokens {
     public static final float RADIUS_CONTROL = 6;
     public static final float RADIUS_PANEL = 10;
     public static final float RADIUS_WINDOW = 12;
+    public static final float RADIUS_HUD = 14.4f;
 
     public static final float SPACE_XS = 4;
     public static final float SPACE_S = 8;

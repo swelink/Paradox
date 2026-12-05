@@ -32,7 +32,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final float HEIGHT = HEADER_HEIGHT + ROWS * SLOT + (ROWS - 1) * SLOT_GAP + PADDING * 2;
     private static final float ICON_SIZE = UiTokens.PANEL_ICON;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
-    private static final float RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float RADIUS = UiTokens.RADIUS_HUD;
     private final HudPlacement placement = new HudPlacement(1, 0.2f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final FrameClock clock = new FrameClock();

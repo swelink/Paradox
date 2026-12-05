@@ -35,7 +35,7 @@ public final class SpeedGraphModule extends Module implements PlacedHudElement {
     private static final float HEIGHT = HEADER_HEIGHT + GRAPH_HEIGHT;
     private static final float ICON_SIZE = UiTokens.PANEL_ICON;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
-    private static final float RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float RADIUS = UiTokens.RADIUS_HUD;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final int SUBDIVISIONS = 4;
     private static final float LINE_WIDTH = 1.6f;

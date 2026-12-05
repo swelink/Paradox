@@ -10,7 +10,6 @@ import static cc.swelink.gui.screens.ClickGuiDraw.mix;
 import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.FrameClock;
-import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.GuiViewport;
 import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.Renderer2D;
@@ -437,10 +436,6 @@ public class ClickGuiScreen extends Screen {
         float height = HEADER_HEIGHT + body;
         renderer.opacity(opacity);
         try {
-            if (ClickGuiStyle.glass()) {
-                renderer.blur.frostedGlass(renderer, Glass.HUD, panel.x + 0.5f, top + 0.5f, PANEL_WIDTH - 1, height - 1,
-                        PANEL_RADIUS - 0.5f, ThemeColors.hudPanel());
-            }
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
                 renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, bodyColor());
             } else {

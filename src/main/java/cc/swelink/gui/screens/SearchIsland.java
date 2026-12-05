@@ -4,7 +4,6 @@ import static cc.swelink.gui.screens.ClickGuiDraw.inside;
 import static cc.swelink.gui.screens.ClickGuiDraw.mix;
 
 import cc.swelink.Paradox;
-import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.ThemeColors;
@@ -128,9 +127,6 @@ final class SearchIsland {
         x = (screenWidth - currentWidth) / 2;
         y = screenHeight - BOTTOM_MARGIN - HEIGHT;
 
-        if (ClickGuiStyle.glass()) {
-            renderer.blur.frostedGlass(renderer, Glass.HUD, x, y, currentWidth, HEIGHT, RADIUS, ThemeColors.hudPanel());
-        }
         renderer.sdf.roundedRect(x, y, currentWidth, HEIGHT, RADIUS, ClickGuiStyle.bodyFill());
 
         float centerY = y + HEIGHT / 2;

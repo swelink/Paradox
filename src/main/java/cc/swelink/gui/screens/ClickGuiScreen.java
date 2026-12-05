@@ -1071,20 +1071,27 @@ public class ClickGuiScreen extends Screen {
 
     private void revealRun(List<Setting<?>> run, Map<Setting<?>, Float> result) {
         if (run.isEmpty()) return;
+        revealRun(run, result, true);
+        revealRun(run, result, false);
+        run.clear();
+    }
+
+    private void revealRun(List<Setting<?>> run, Map<Setting<?>, Float> result, boolean appearing) {
         float visibility = 0;
         float total = 0;
         for (Setting<?> setting : run) {
+            if (setting.isVisible() != appearing) continue;
             visibility = Math.max(visibility, settingAnimation(setting).visibility);
             total += fullSettingHeight(setting);
         }
         float remaining = total * visibility;
         for (Setting<?> setting : run) {
+            if (setting.isVisible() != appearing) continue;
             float height = fullSettingHeight(setting);
             float reveal = Math.clamp(remaining / height, 0, 1);
             if (reveal > 0) result.put(setting, reveal);
             remaining -= height;
         }
-        run.clear();
     }
 
     private float fullSettingHeight(Setting<?> setting) {
@@ -1489,7 +1496,7 @@ public class ClickGuiScreen extends Screen {
 
     private void updateSettingAnimation(Setting<?> setting) {
         SettingAnimation state = settingAnimation(setting);
-        state.visibility = animate(state.visibilityMotion, setting.isVisible() ? 1 : 0, 28);
+        state.visibility = Math.clamp(animate(state.visibilityMotion, setting.isVisible() ? 1 : 0, 28), 0, 1);
         if (!setting.isVisible()) {
             expandedModes.remove(setting);
             expandedColors.remove(setting);

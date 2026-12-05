@@ -203,7 +203,7 @@ public final class TargetEspRenderer {
     }
 
     private static double ringHeight(double baseY, float height, double phase) {
-        return baseY + RING_MARGIN + (height - RING_MARGIN * 2) * (0.5 - 0.5 * Math.cos(phase));
+        return baseY + RING_MARGIN + (height - RING_MARGIN) * (0.5 - 0.5 * Math.cos(phase));
     }
 
     public static int hurtColor(Entity target, int color, float partialTicks) {

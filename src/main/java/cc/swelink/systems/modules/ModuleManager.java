@@ -87,6 +87,7 @@ import cc.swelink.systems.modules.render.PostProcessingModule;
 import cc.swelink.systems.modules.render.BrutalModule;
 import cc.swelink.systems.modules.render.HitEffectsModule;
 import cc.swelink.systems.modules.render.PopEffectsModule;
+import cc.swelink.systems.modules.render.TrailModule;
 import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.WatermarkModule;
@@ -220,6 +221,7 @@ public class ModuleManager {
         register(new TargetEspModule());
         register(new HitEffectsModule());
         register(new PopEffectsModule());
+        register(new TrailModule());
         register(new BrutalModule());
         register(new AmbienceModule());
         register(new PostProcessingModule());

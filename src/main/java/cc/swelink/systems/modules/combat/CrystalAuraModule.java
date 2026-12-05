@@ -19,6 +19,7 @@ import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.SlotSelection;
+import cc.swelink.utils.rotation.NearestAim;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationRaycast;
 import cc.swelink.utils.rotation.RotationUtils;
@@ -62,9 +63,6 @@ public final class CrystalAuraModule extends Module {
     private static final float MIN_BLAST = 1;
     private static final float NEAR_BEST = 0.75f;
     private static final int ROTATION_PRIORITY = 4;
-    private static final double INSET = 0.05;
-    private static final int PROJECTION_STEPS = 24;
-    private static final int FACE_SAMPLES = 5;
     private static final int MAX_PREDICT_TICKS = 12;
     private static final int INTERPOLATION_TICKS = 2;
     private static final int SPAWN_TIMEOUT_TICKS = 40;
@@ -155,9 +153,6 @@ public final class CrystalAuraModule extends Module {
     private record Breakable(EndCrystal crystal, Vec3 aim, Player enemy) {
     }
 
-    private record Aim(HitResult hit, double angle) {
-    }
-
     private record Hold(AABB box, double range, Function<Rotation, HitResult> trace, BooleanSupplier valid) {
     }
 
@@ -166,6 +161,7 @@ public final class CrystalAuraModule extends Module {
 
     public CrystalAuraModule() {
         super("CrystalAura", "Crystals close to players", Category.COMBAT);
+        interaction.aim().setNearest(true);
     }
 
     public float potential(Minecraft client) {
@@ -315,7 +311,7 @@ public final class CrystalAuraModule extends Module {
         BlockPos base = candidate.base();
         AABB box = new AABB(base);
         Function<Rotation, HitResult> trace = rotation -> blockHit(client, rotation, base, null);
-        Aim aim = closestAim(client, from, box, range, trace);
+        NearestAim aim = NearestAim.find(client, from, box, range, trace);
         if (aim == null) return null;
         BlockHitResult hit = (BlockHitResult) aim.hit();
         return new Choice(new Target(base, hit, hit.getLocation(), Items.END_CRYSTAL, false), new Hold(box, range, trace,
@@ -325,15 +321,15 @@ public final class CrystalAuraModule extends Module {
     private Choice placement(Minecraft client, Rotation from, double range, Candidate candidate) {
         var level = client.level;
         BlockPos spot = candidate.base();
-        Aim best = null;
+        NearestAim best = null;
         Hold bestHold = null;
         for (Direction direction : Direction.values()) {
             BlockPos support = spot.relative(direction);
             var state = level.getBlockState(support);
             if (state.canBeReplaced() || state.getShape(level, support).isEmpty() || SafeAnchorModule.usable(state)) continue;
-            AABB face = face(spot, direction);
+            AABB face = BlockInteractionController.face(new AABB(spot), direction);
             Function<Rotation, HitResult> trace = rotation -> blockHit(client, rotation, support, spot);
-            Aim aim = closestAim(client, from, face, range, trace);
+            NearestAim aim = NearestAim.find(client, from, face, range, trace);
             if (aim != null && (best == null || aim.angle() < best.angle())) {
                 best = aim;
                 bestHold = new Hold(face, range, trace, () -> level.getBlockState(spot).canBeReplaced());
@@ -344,16 +340,6 @@ public final class CrystalAuraModule extends Module {
         return new Choice(new Target(spot, hit, hit.getLocation(), Items.OBSIDIAN, true), bestHold);
     }
 
-    private static AABB face(BlockPos spot, Direction direction) {
-        AABB block = new AABB(spot);
-        Vec3 center = Vec3.atCenterOf(spot).add(direction.getStepX() * 0.5, direction.getStepY() * 0.5, direction.getStepZ() * 0.5);
-        return switch (direction.getAxis()) {
-            case X -> new AABB(center.x, block.minY, block.minZ, center.x, block.maxY, block.maxZ);
-            case Y -> new AABB(block.minX, center.y, block.minZ, block.maxX, center.y, block.maxZ);
-            case Z -> new AABB(block.minX, block.minY, center.z, block.maxX, block.maxY, center.z);
-        };
-    }
-
     private BlockPos only(BlockPos pos) {
         return raycast.target() ? pos : null;
     }
@@ -362,72 +348,6 @@ public final class CrystalAuraModule extends Module {
         BlockHitResult hit = RotationRaycast.blocks(rotation, client.player.blockInteractionRange(), ClipContext.Fluid.NONE, only(block));
         if (hit == null || hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(block)) return null;
         return placed == null || hit.getBlockPos().relative(hit.getDirection()).equals(placed) ? hit : null;
-    }
-
-    private static Aim closestAim(Minecraft client, Rotation from, AABB box, double range,
-                                  Function<Rotation, HitResult> trace) {
-        Vec3 eyes = client.player.getEyePosition();
-        if (eyes.distanceTo(RotationUtils.nearestPoint(eyes, box)) > range) return null;
-        HitResult current = trace.apply(from);
-        if (current != null) return new Aim(current, 0);
-        AABB inner = inset(box);
-        Rotation nearest = RotationUtils.lookAt(eyes, nearestOnCone(eyes, from.direction(), inner));
-        HitResult direct = trace.apply(nearest);
-        if (direct != null) return new Aim(direct, angle(from, nearest));
-        return sampledAim(eyes, from, box, range, trace);
-    }
-
-    private static Aim sampledAim(Vec3 eyes, Rotation from, AABB box, double range, Function<Rotation, HitResult> trace) {
-        Aim best = null;
-        for (Direction face : Direction.values()) {
-            double plane = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(face.getAxis()) : box.min(face.getAxis());
-            double eye = face.getAxis().choose(eyes.x, eyes.y, eyes.z);
-            if (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? eye <= plane : eye >= plane) continue;
-            for (int u = 0; u < FACE_SAMPLES; u++) {
-                for (int v = 0; v < FACE_SAMPLES; v++) {
-                    Vec3 point = facePoint(box, face, plane, (u + 0.5) / FACE_SAMPLES, (v + 0.5) / FACE_SAMPLES);
-                    if (eyes.distanceTo(point) > range) continue;
-                    Rotation rotation = RotationUtils.lookAt(eyes, point);
-                    double angle = angle(from, rotation);
-                    if (best != null && angle >= best.angle()) continue;
-                    HitResult hit = trace.apply(rotation);
-                    if (hit != null) best = new Aim(hit, angle);
-                }
-            }
-        }
-        return best;
-    }
-
-    private static Vec3 facePoint(AABB box, Direction face, double plane, double u, double v) {
-        return switch (face.getAxis()) {
-            case X -> new Vec3(plane, Mth.lerp(u, box.minY, box.maxY), Mth.lerp(v, box.minZ, box.maxZ));
-            case Y -> new Vec3(Mth.lerp(u, box.minX, box.maxX), plane, Mth.lerp(v, box.minZ, box.maxZ));
-            case Z -> new Vec3(Mth.lerp(u, box.minX, box.maxX), Mth.lerp(v, box.minY, box.maxY), plane);
-        };
-    }
-
-    private static Vec3 nearestOnCone(Vec3 eyes, Vec3 look, AABB box) {
-        Vec3 point = RotationUtils.nearestPoint(eyes.add(look.scale(eyes.distanceTo(box.getCenter()))), box);
-        for (int i = 0; i < PROJECTION_STEPS; i++) {
-            Vec3 offset = point.subtract(eyes);
-            double along = offset.dot(look);
-            if (along <= 1.0E-6) break;
-            Vec3 next = RotationUtils.nearestPoint(eyes.add(look.scale(offset.lengthSqr() / along)), box);
-            if (next.distanceToSqr(point) < 1.0E-10) break;
-            point = next;
-        }
-        return point;
-    }
-
-    private static AABB inset(AABB box) {
-        double x = Math.min(INSET, box.getXsize() / 2);
-        double y = Math.min(INSET, box.getYsize() / 2);
-        double z = Math.min(INSET, box.getZsize() / 2);
-        return new AABB(box.minX + x, box.minY + y, box.minZ + z, box.maxX - x, box.maxY - y, box.maxZ - z);
-    }
-
-    private static double angle(Rotation from, Rotation to) {
-        return Math.hypot(RotationUtils.yawDifference(from.yaw(), to.yaw()), to.pitch() - from.pitch());
     }
 
     static boolean base(BlockState state) {
@@ -456,7 +376,7 @@ public final class CrystalAuraModule extends Module {
                     || !safeForSelf(client, crystal.position())) continue;
             double range = player.entityInteractionRange();
             Function<Rotation, HitResult> trace = rotation -> crystalHit(client, crystal, rotation);
-            Aim aim = closestAim(client, interaction.rotations().current(client), crystal.getBoundingBox(), range, trace);
+            NearestAim aim = NearestAim.find(client, interaction.rotations().current(client), crystal.getBoundingBox(), range, trace);
             if (aim != null) {
                 hold = new Hold(crystal.getBoundingBox(), range, trace, crystal::isAlive);
                 return new Breakable(crystal, aim.hit().getLocation(), enemy);
@@ -493,7 +413,12 @@ public final class CrystalAuraModule extends Module {
     private void aimAtCrystal(Minecraft client) {
         Breakable target = breakable(client);
         if (target == null) return;
-        interaction.rotations().request(client, RotationUtils.lookAt(client.player.getEyePosition(), target.aim()), ROTATION_PRIORITY);
+        var eyes = client.player.getEyePosition();
+        var box = interaction.aim().inset(target.crystal().getBoundingBox());
+        var base = interaction.aim().nearest() ? target.aim() : box.getCenter();
+        var tracked = RotationUtils.lookAt(eyes, interaction.aim().track(target.crystal(), base, box, eyes));
+        var rotation = looksAt(client, target.crystal(), tracked) ? tracked : RotationUtils.lookAt(eyes, target.aim());
+        interaction.rotations().request(client, rotation, ROTATION_PRIORITY);
     }
 
     private void breakCrystal(Minecraft client) {
@@ -576,7 +501,7 @@ public final class CrystalAuraModule extends Module {
             hold = null;
             return;
         }
-        Aim aim = closestAim(client, interaction.rotations().current(client), hold.box(), hold.range(), hold.trace());
+        NearestAim aim = NearestAim.find(client, interaction.rotations().current(client), hold.box(), hold.range(), hold.trace());
         if (aim == null) {
             hold = null;
             return;

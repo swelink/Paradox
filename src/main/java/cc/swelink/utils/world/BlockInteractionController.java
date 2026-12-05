@@ -4,9 +4,11 @@ import cc.swelink.Paradox;
 import cc.swelink.mixin.KeyMappingAccessor;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.Setting;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.SlotSelection;
+import cc.swelink.utils.rotation.NearestAim;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.rotation.RotationUtils;
@@ -14,9 +16,11 @@ import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,6 +44,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
     private final IntSetting placeDelay = new IntSetting("Place delay", 1, 0, 20);
     private final IntSetting switchDelay = new IntSetting("Switch delay", 1, 0, 20);
     private final RotationSettings rotations;
+    private final AimPointSettings aim;
     private final Object owner;
     private final BooleanSupplier enabled;
     private final boolean refreshMovingTarget;
@@ -67,6 +72,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         register.accept(placeDelay);
         register.accept(switchDelay);
         rotations = new RotationSettings(register);
+        aim = new AimPointSettings(register, false);
     }
 
     public boolean hasTarget() {
@@ -75,6 +81,10 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
 
     public RotationSettings rotations() {
         return rotations;
+    }
+
+    public AimPointSettings aim() {
+        return aim;
     }
 
     public int placeDelayTicks() {
@@ -317,10 +327,45 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
     private void rotate(Minecraft client) {
         var camera = new Rotation(client.player.getYRot(), client.player.getXRot());
         if (keepAimingBetweenInteractions() || !useCamera() || !matches(target, traceTarget(client, target, camera))) {
-            lastAim = RotationUtils.lookAt(client.player.getEyePosition(), target.aim());
+            lastAim = aimAt(client, target);
             lastAimTick = ticks;
             rotations.request(client, lastAim, rotationPriority());
         }
+    }
+
+    private Rotation aimAt(Minecraft client, T target) {
+        var eyes = client.player.getEyePosition();
+        var hit = target.hit();
+        var area = aim.inset(face(client, hit));
+        var base = target.aim();
+        if (aim.nearest()) {
+            var nearest = NearestAim.find(client, rotations.current(client), area, client.player.blockInteractionRange(),
+                    rotation -> {
+                        var traced = traceTarget(client, target, rotation);
+                        return matches(target, traced) ? traced : null;
+                    });
+            if (nearest != null) base = nearest.hit().getLocation();
+        }
+        var tracked = RotationUtils.lookAt(eyes, aim.track(hit.getBlockPos(), base, area, eyes));
+        if (matches(target, traceTarget(client, target, tracked))) return tracked;
+        var fallback = RotationUtils.lookAt(eyes, base);
+        return matches(target, traceTarget(client, target, fallback)) ? fallback : RotationUtils.lookAt(eyes, target.aim());
+    }
+
+    private static AABB face(Minecraft client, BlockHitResult hit) {
+        var pos = hit.getBlockPos();
+        var shape = client.level.getBlockState(pos).getShape(client.level, pos);
+        return face(shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos), hit.getDirection());
+    }
+
+    public static AABB face(AABB box, Direction direction) {
+        var axis = direction.getAxis();
+        double plane = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(axis) : box.min(axis);
+        return switch (axis) {
+            case X -> new AABB(plane, box.minY, box.minZ, plane, box.maxY, box.maxZ);
+            case Y -> new AABB(box.minX, plane, box.minZ, box.maxX, plane, box.maxZ);
+            case Z -> new AABB(box.minX, box.minY, plane, box.maxX, box.maxY, plane);
+        };
     }
 
     public static boolean active(Minecraft client) {

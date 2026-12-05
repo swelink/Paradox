@@ -6,11 +6,13 @@ import cc.swelink.events.PreTickEvent;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
+import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,11 +20,15 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 
 public final class PearlCatchModule extends Module {
+    private static final double ABOVE = 10;
+    private static final double SPREAD = 0.087;
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
     private LocalPlayer player;
     private ClientLevel level;
     private int originalSlot = -1;
@@ -67,7 +73,8 @@ public final class PearlCatchModule extends Module {
             setEnabled(false);
             return;
         }
-        if (originalSlot >= 0) rotations.request(client, new Rotation(yaw, -90), 10);
+        if (originalSlot >= 0) rotations.request(client, aim.trackVertical(player, player.getEyePosition(), above(), yaw,
+                rotations.current(client)), 10);
     }
 
     @Override
@@ -97,8 +104,8 @@ public final class PearlCatchModule extends Module {
         var currentRotation = rotations.current(client);
         var serverRotation = Paradox.ROTATIONS.serverRotation();
         var packetRotation = Paradox.ROTATIONS.packetRotation();
-        if (currentRotation.pitch() > -89.5f || serverRotation == null || serverRotation.pitch() > -89.5f
-                || packetRotation != null && packetRotation.pitch() > -89.5f
+        if (!up(currentRotation) || serverRotation == null || !up(serverRotation)
+                || packetRotation != null && !up(packetRotation)
                 || ticks - switchedAt < switchDelay.get()) {
             readyAt = -1;
             return;
@@ -121,6 +128,15 @@ public final class PearlCatchModule extends Module {
             windCharge = true;
             switchPending = true;
         }
+    }
+
+    private AABB above() {
+        var eyes = player.getEyePosition();
+        return new AABB(eyes.x - SPREAD, eyes.y + ABOVE, eyes.z - SPREAD, eyes.x + SPREAD, eyes.y + ABOVE, eyes.z + SPREAD);
+    }
+
+    private boolean up(Rotation rotation) {
+        return RotationUtils.hits(player.getEyePosition(), rotation, above().inflate(0.01), ABOVE * 2);
     }
 
     private boolean select(Minecraft client, Item item) {

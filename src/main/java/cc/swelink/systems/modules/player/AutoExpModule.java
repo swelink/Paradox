@@ -8,11 +8,13 @@ import cc.swelink.settings.PercentSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.render.DynamicIslandModule;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
+import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.Registries;
@@ -27,13 +29,14 @@ import net.minecraft.world.item.enchantment.Enchantments;
 
 public final class AutoExpModule extends Module {
     private static final int PRIORITY = -100;
-    private static final float DOWN = 90;
+    private static final double REACH = 4;
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final PercentSetting durability = addSetting(new PercentSetting("Durability", 50));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
     private boolean repairing;
     private InteractionHand hand;
     private int originalSlot = -1;
@@ -66,7 +69,9 @@ public final class AutoExpModule extends Module {
     @Override
     public void tick(Minecraft client) {
         if (hand == null || finishedAt >= 0 || !ready(client)) return;
-        rotations.request(client, new Rotation(client.player.getYRot(), DOWN), PRIORITY);
+        var player = client.player;
+        rotations.request(client, aim.trackVertical(player, player.getEyePosition(), AimPointSettings.below(player),
+                player.getYRot(), rotations.current(client)), PRIORITY);
         showBottles(client.player);
     }
 
@@ -109,8 +114,8 @@ public final class AutoExpModule extends Module {
         var current = rotations.current(client);
         var server = Paradox.ROTATIONS.serverRotation();
         var packet = Paradox.ROTATIONS.packetRotation();
-        if (current.pitch() < DOWN - 0.5f || rotations.silent() && (server == null || server.pitch() < DOWN - 0.5f
-                || packet != null && packet.pitch() < DOWN - 0.5f)
+        if (!down(player, current) || rotations.silent() && (server == null || !down(player, server)
+                || packet != null && !down(player, packet))
                 || ticks - switchedAt < switchDelay.get() || ticks - thrownAt < throwDelay.get()) {
             return;
         }
@@ -119,6 +124,10 @@ public final class AutoExpModule extends Module {
         if (!(result instanceof InteractionResult.Success success)) return;
         thrownAt = ticks;
         if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) player.swing(hand, animation, false);
+    }
+
+    private static boolean down(LocalPlayer player, Rotation rotation) {
+        return RotationUtils.hits(player.getEyePosition(), rotation, AimPointSettings.below(player).inflate(0.01), REACH);
     }
 
     private void start(Minecraft client) {

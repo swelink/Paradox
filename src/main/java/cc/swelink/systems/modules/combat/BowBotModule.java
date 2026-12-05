@@ -5,6 +5,7 @@ import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.projectile.BlockCollisions;
@@ -41,6 +42,7 @@ public final class BowBotModule extends Module {
     private final BooleanSetting predict = addSetting(new BooleanSetting("Predict", true));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting);
 
     public BowBotModule() {
         super("BowBot", "Aims your bow at players", Category.COMBAT);
@@ -55,7 +57,7 @@ public final class BowBotModule extends Module {
         var shot = WeaponShot.ready(player);
         if (shot == null) return;
         for (var target : findTargets(client)) {
-            var rotation = aim(player, target, shot);
+            var rotation = aim(player, target, shot, rotations.current(client));
             if (rotation == null) continue;
             Paradox.TARGETS.report(target);
             rotations.request(client, rotation, ROTATION_PRIORITY);
@@ -69,13 +71,15 @@ public final class BowBotModule extends Module {
                 target -> TargetFinder.hitboxDistanceSqr(eyes, target));
     }
 
-    private Rotation aim(LocalPlayer player, Player target, WeaponShot shot) {
+    private Rotation aim(LocalPlayer player, Player target, WeaponShot shot, Rotation from) {
         int delay = shot.bow() ? BOW_DELAY : CROSSBOW_DELAY;
         var start = player.getEyePosition().add(0, -WeaponShot.SPAWN_OFFSET, 0)
                 .add(WeaponShot.motion(player).scale(delay));
         var flight = new Flight(shot, start, shot.inherited(player),
                 predict.get() ? WeaponShot.motion(target).multiply(1, 0, 1) : Vec3.ZERO, delay);
-        for (var point : aimPoints(target.getBoundingBox(), start)) {
+        var points = aimPoints(target.getBoundingBox(), start);
+        points.addFirst(aim.track(target, start, from));
+        for (var point : points) {
             var rotation = solve(flight, point);
             if (rotation != null && reaches(player, target, flight, rotation)) return rotation;
         }

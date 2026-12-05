@@ -51,9 +51,9 @@ public final class GrimSpeed extends SpeedMode {
     private final IntSetting boatSwitchDelay = add(new IntSetting("Boat switch delay", 0, 0, 20));
     private final IntSetting boatPlaceDelay = add(new IntSetting("Boat place delay", 2, 1, 20));
     private final IntSetting boatSwapBackDelay = add(new IntSetting("Boat swap back delay", 2, 1, 20));
-    private final RotationSettings boatRotations = new RotationSettings(setting -> add(setting).visibleAlsoWhen(() -> (push.get() || leniency()) && boats.get()));
     private final BooleanSetting hardLeniency = add(new BooleanSetting("Boat leniency", true));
     private final PercentSetting leniencyAmount = add(new PercentSetting("Leniency", 90));
+    private final RotationSettings boatRotations = new RotationSettings(setting -> add(setting).visibleAlsoWhen(() -> (push.get() || leniency()) && boats.get()));
     private int ticks;
     private int lastHard = Integer.MIN_VALUE / 2;
     private Vec3 extra = Vec3.ZERO;

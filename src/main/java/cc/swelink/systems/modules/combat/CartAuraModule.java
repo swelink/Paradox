@@ -211,7 +211,13 @@ public final class CartAuraModule extends Module {
     @Override
     public void tick(Minecraft client) {
         if (drawing && shot != null && client.player != null) {
-            var aimed = aim(client.player, box(shot), speed(shot.draw()), shot.cart() == null ? lead(client, shot.spot()) : 0);
+            var box = box(shot);
+            int lead = shot.cart() == null ? lead(client, shot.spot()) : 0;
+            Object key = shot.cart() != null ? shot.cart() : shot.spot();
+            var point = interaction.aim().track(key, box.getCenter(), interaction.aim().inset(box), start(client.player),
+                    interaction.rotations().current(client));
+            var aimed = aim(client.player, box, point, speed(shot.draw()), lead);
+            if (aimed == null) aimed = aim(client.player, box, box.getCenter(), speed(shot.draw()), lead);
             if (aimed != null) shot = new Shot(shot.enemy(), shot.cart(), shot.spot(), aimed.rotation(), shot.draw(), aimed.flight());
             Paradox.TARGETS.report(shot.enemy());
             interaction.rotations().request(client, shot.rotation(), ROTATION_PRIORITY);
@@ -295,7 +301,7 @@ public final class CartAuraModule extends Module {
             var box = cart != null ? cart.getBoundingBox() : cartBox(spot);
             int lead = cart == null ? lead(client, spot) : 0;
             for (int draw = MIN_DRAW; draw <= MAX_DRAW; draw++) {
-                var aimed = aim(player, box, speed(draw), lead);
+                var aimed = aim(player, box, box.getCenter(), speed(draw), lead);
                 if (aimed != null) return new Shot(enemy, cart, spot, aimed.rotation(), draw, aimed.flight());
             }
         }
@@ -337,9 +343,8 @@ public final class CartAuraModule extends Module {
     private record Aim(Rotation rotation, int flight) {
     }
 
-    private Aim aim(LocalPlayer player, AABB box, double speed, int minFlight) {
+    private Aim aim(LocalPlayer player, AABB box, Vec3 point, double speed, int minFlight) {
         Vec3 start = start(player);
-        Vec3 point = box.getCenter();
         var delta = point.subtract(start);
         double distance = delta.horizontalDistance();
         if (distance < 0.3) return null;

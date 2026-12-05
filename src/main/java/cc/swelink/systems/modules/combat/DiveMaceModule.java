@@ -14,6 +14,7 @@ import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.movement.ElytraBoostModule;
 import cc.swelink.systems.modules.render.DynamicIslandModule;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.AttributeSwap;
@@ -76,6 +77,7 @@ public final class DiveMaceModule extends Module {
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting);
     private LocalPlayer owner;
     private State state = State.IDLE;
     private int startRockets;
@@ -495,7 +497,8 @@ public final class DiveMaceModule extends Module {
     }
 
     private Rotation lookAtTarget(Minecraft client) {
-        return RotationUtils.lookAt(client.player.getEyePosition(), target.getBoundingBox().getCenter());
+        var eyes = client.player.getEyePosition();
+        return RotationUtils.lookAt(eyes, aim.track(target, eyes, rotations.current(client)));
     }
 
     private Vec3 predictedPoint(Minecraft client) {

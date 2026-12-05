@@ -8,6 +8,7 @@ import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.player.MultiActionsModule;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.combat.AttackUtils;
 import cc.swelink.utils.combat.CriticalHitTiming;
 import cc.swelink.utils.combat.EnemyRaycast;
@@ -23,7 +24,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
 public final class KillauraModule extends Module {
     private final ModeSetting critMode = addSetting(new ModeSetting("Crit mode", "Off", "Off", "Smart", "Strict"));
@@ -31,14 +31,12 @@ public final class KillauraModule extends Module {
     private final PercentSetting itemCooldown = addSetting(new PercentSetting("Item cooldown", 100));
     private final IntSetting range = addSetting(new IntSetting("Range", 3, 1, 6));
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
-    private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
-    private final PercentSetting aimInset = addSetting(new PercentSetting("Aim inset", 25));
-    private final ModeSetting aimMode = addSetting(new ModeSetting("Aim mode", "Multipoint", "Multipoint", "Head"));
+    private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting);
 
     public KillauraModule() {
         super("KillAura", "Hits players around you", Category.COMBAT);
-        aimInset.visibleWhen(() -> aimMode.get().equals("Multipoint"));
     }
 
     @Override
@@ -54,7 +52,7 @@ public final class KillauraModule extends Module {
         if (target == null) return;
         Paradox.TARGETS.report(target);
         var eyes = client.player.getEyePosition();
-        rotations.request(client, RotationUtils.lookAt(eyes, aimPoint(target, eyes)), 1);
+        rotations.request(client, RotationUtils.lookAt(eyes, aim.track(target, eyes, rotations.current(client))), 1);
     }
 
     @Override
@@ -75,15 +73,10 @@ public final class KillauraModule extends Module {
         double maxDistance = range.get() * range.get();
         return TargetFinder.nearest(client, raycast.target(), target -> {
             if (target == player || TargetFinder.hitboxDistanceSqr(eyes, target) > maxDistance) return false;
-            var point = aimPoint(target, eyes);
+            var point = aim.base(target, eyes);
             return eyes.distanceToSqr(point) >= 1.0e-8 && Math.abs(RotationUtils.yawDifference(
                     player.getYRot(), RotationUtils.lookAt(eyes, point).yaw())) <= fov.get() / 2f;
         }, target -> TargetFinder.hitboxDistanceSqr(eyes, target));
-    }
-
-    private Vec3 aimPoint(Player target, Vec3 eyes) {
-        boolean multipoint = aimMode.get().equals("Multipoint");
-        return AttackUtils.aimPoint(target, eyes, aimMode.get().equals("Head"), multipoint ? aimInset.get() / 200.0 : 0);
     }
 
     private void attack(Minecraft client, HitResult targetHit) {

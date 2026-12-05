@@ -60,4 +60,8 @@ public final class RotationUtils {
         return new Vec3(Math.clamp(point.x, box.minX, box.maxX), Math.clamp(point.y, box.minY, box.maxY),
                 Math.clamp(point.z, box.minZ, box.maxZ));
     }
+
+    public static boolean hits(Vec3 eyes, Rotation rotation, AABB box, double range) {
+        return box.contains(eyes) || box.clip(eyes, eyes.add(rotation.direction().scale(range))).isPresent();
+    }
 }

@@ -5,11 +5,10 @@ import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
-import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.RaycastSetting;
-import cc.swelink.utils.combat.AttackUtils;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.AttributeSwap;
@@ -32,7 +31,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Predicate;
 
@@ -43,8 +41,8 @@ public final class AutoMaceModule extends Module {
     private final IntSetting range = addSetting(new IntSetting("Range", 6, 1, 6));
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
-    private final ModeSetting aimMode = addSetting(new ModeSetting("Aim mode", "Multipoint", "Multipoint", "Head"));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
+    private final AimPointSettings aim = new AimPointSettings(this::addSetting);
     private LocalPlayer swappedPlayer;
     private LocalPlayer sourcePlayer;
     private Item sourceItem;
@@ -89,7 +87,7 @@ public final class AutoMaceModule extends Module {
         }
         Paradox.TARGETS.report(target);
         var eyes = client.player.getEyePosition();
-        var point = getAimPoint(target, eyes);
+        var point = aim.track(target, eyes, rotations.current(client));
         rotations.request(client, RotationUtils.lookAt(eyes, point), 2);
     }
 
@@ -251,12 +249,8 @@ public final class AutoMaceModule extends Module {
         var eyes = client.player.getEyePosition();
         return TargetFinder.nearest(client, raycast.target(), target -> inRange(client, target)
                 && Math.abs(RotationUtils.yawDifference(client.player.getYRot(),
-                        RotationUtils.lookAt(eyes, getAimPoint(target, eyes)).yaw())) <= fov.get() / 2f,
+                        RotationUtils.lookAt(eyes, aim.base(target, eyes)).yaw())) <= fov.get() / 2f,
                 target -> TargetFinder.hitboxDistanceSqr(eyes, target));
-    }
-
-    private Vec3 getAimPoint(Player target, Vec3 eyes) {
-        return AttackUtils.aimPoint(target, eyes, aimMode.get().equals("Head"), 0);
     }
 
     private int prepareWeapon(Minecraft client, Predicate<ItemStack> matches) {

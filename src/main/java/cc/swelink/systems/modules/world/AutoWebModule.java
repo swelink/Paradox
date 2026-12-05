@@ -1,13 +1,16 @@
 package cc.swelink.systems.modules.world;
 
 import cc.swelink.Paradox;
+import cc.swelink.events.AttackEvent;
 import cc.swelink.events.EventHandler;
+import cc.swelink.events.IncomingPacketEvent;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.events.TickBoundaryEvent;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.combat.BacktrackModule;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.utils.combat.WebCatchPrediction;
 import cc.swelink.utils.player.InventoryUtils;
@@ -20,6 +23,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -61,11 +65,27 @@ public final class AutoWebModule extends Module {
         }
     };
 
-    private final Map<Player, Vec3> previousPositions = new HashMap<>();
-    private final Map<Player, Vec3> motion = new HashMap<>();
+    private static final int HIT_WINDOW = 10;
+    private static final int LAUNCH_TICKS = 20;
+    private final Map<Player, Track> tracks = new HashMap<>();
     private final Map<Player, Integer> launched = new HashMap<>();
     private final Set<Player> caught = new HashSet<>();
     private ClientLevel trackedLevel;
+    private int ticks;
+
+    private static final class Track {
+        private Vec3 position;
+        private Vec3 velocity = Vec3.ZERO;
+        private int updatedAt;
+        private Vec3 knockback;
+        private int knockbackAt = Integer.MIN_VALUE / 2;
+        private int hitAt = Integer.MIN_VALUE / 2;
+
+        private Track(Vec3 position, int tick) {
+            this.position = position;
+            updatedAt = tick;
+        }
+    }
 
     private record Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item, Player player) implements BlockInteractionController.BlockTarget {
         private Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item) {
@@ -131,10 +151,11 @@ public final class AutoWebModule extends Module {
                 continue;
             }
             var path = catchPath(player);
-            var movement = motion.getOrDefault(player, player.getDeltaMovement());
-            var rear = WebCatchPrediction.behindPoint(path.getFirst().from(), movement,
-                    player.position().subtract(client.player.position()));
-            var center = player.getBoundingBox().getCenter();
+            if (path.isEmpty() || webbed(client, path)) continue;
+            var movement = velocity(player);
+            var box = path.getFirst().from();
+            var rear = WebCatchPrediction.behindPoint(box, movement, box.getCenter().subtract(client.player.position()));
+            var center = box.getCenter();
             var rearDirection = new Vec3(rear.x - center.x, 0, rear.z - center.z).normalize();
             for (int stepIndex = 0; stepIndex < path.size(); stepIndex++) {
                 var step = path.get(stepIndex);
@@ -204,6 +225,7 @@ public final class AutoWebModule extends Module {
                 && launched.containsKey(player) && !caught.contains(player)
                 && client.level.getBlockState(target.position()).canBeReplaced()
                 && catchPath(player).stream().anyMatch(step -> WebCatchPrediction.intersects(new AABB(target.position()), step))
+                && !webbed(client, catchPath(player))
                 && visible(client, target);
     }
 
@@ -228,22 +250,31 @@ public final class AutoWebModule extends Module {
             clearTracking();
             trackedLevel = client.level;
         }
+        ticks++;
+        var backtrack = Paradox.MODULES.get(BacktrackModule.class);
         var players = client.level.players();
-        previousPositions.keySet().retainAll(players);
-        motion.keySet().retainAll(players);
+        tracks.keySet().retainAll(players);
         launched.keySet().retainAll(players);
         caught.retainAll(players);
         for (var player : players) {
-            if (player == client.player) {
-                continue;
+            if (player == client.player) continue;
+            var position = backtrack.serverPosition(player);
+            var track = tracks.computeIfAbsent(player, ignored -> new Track(position, ticks));
+            if (!position.equals(track.position)) {
+                if (track.knockbackAt >= track.updatedAt) {
+                    var velocity = track.knockback;
+                    for (int tick = 0; tick < Math.clamp(ticks - track.knockbackAt, 1, 3); tick++) {
+                        velocity = next(velocity, player.getGravity());
+                    }
+                    track.velocity = velocity;
+                } else {
+                    int elapsed = Math.max(1, ticks - track.updatedAt);
+                    track.velocity = next(position.subtract(track.position).scale(1.0 / elapsed), player.getGravity());
+                }
+                track.position = position;
+                track.updatedAt = ticks;
             }
-            var previous = previousPositions.put(player, player.position());
-            var movement = previous == null ? player.getDeltaMovement() : player.position().subtract(previous);
-            if (movement.lengthSqr() < 1.0e-8) {
-                movement = player.getDeltaMovement();
-            }
-            motion.put(player, movement);
-            if (inCobweb(client, player)) {
+            if (inCobweb(client, backtrack.serverBox(player))) {
                 caught.add(player);
                 launched.remove(player);
                 continue;
@@ -255,26 +286,53 @@ public final class AutoWebModule extends Module {
             }
             var remaining = launched.get(player);
             if (remaining != null) {
-                if (remaining <= 1) {
-                    launched.remove(player);
-                } else {
-                    launched.put(player, remaining - 1);
-                }
+                if (remaining <= 1) launched.remove(player);
+                else launched.put(player, remaining - 1);
             }
-            if (player.hurtTime > 0 && movement.y > 0.03 && !caught.contains(player)) {
-                launched.putIfAbsent(player, 20);
+            boolean hitByUs = ticks - track.hitAt <= HIT_WINDOW;
+            if (hitByUs && velocity(player).y > 0.03 && !caught.contains(player)) {
+                launched.putIfAbsent(player, LAUNCH_TICKS);
             }
         }
     }
 
-    private List<WebCatchPrediction.Step> catchPath(Player player) {
-        var movement = motion.getOrDefault(player, player.getDeltaMovement());
-        int wait = interaction.predictionWaitTicks();
-        return WebCatchPrediction.path(player.getBoundingBox(), movement, player.getGravity(), wait);
+    private Vec3 velocity(Player player) {
+        var track = tracks.get(player);
+        if (track == null) return player.getDeltaMovement();
+        return track.knockbackAt > track.updatedAt ? track.knockback : track.velocity;
     }
 
-    private static boolean inCobweb(Minecraft client, Player player) {
-        var box = player.getBoundingBox().deflate(1.0e-7);
+    private static Vec3 next(Vec3 movement, double gravity) {
+        return new Vec3(movement.x * 0.91, (movement.y - gravity) * 0.98, movement.z * 0.91);
+    }
+
+    private List<WebCatchPrediction.Step> catchPath(Player player) {
+        var track = tracks.get(player);
+        var backtrack = Paradox.MODULES.get(BacktrackModule.class);
+        var box = backtrack.serverBox(player);
+        var velocity = velocity(player);
+        int since = track == null ? 0 : ticks - Math.max(track.updatedAt, track.knockbackAt);
+        for (int tick = 0; tick < Math.clamp(since, 0, 3); tick++) {
+            box = box.move(velocity);
+            velocity = next(velocity, player.getGravity());
+        }
+        return WebCatchPrediction.path(box, velocity, player.getGravity(), interaction.predictionWaitTicks());
+    }
+
+    private static boolean webbed(Minecraft client, List<WebCatchPrediction.Step> path) {
+        for (var step : path) {
+            var reach = step.from().minmax(step.to());
+            for (var pos : BlockPos.betweenClosed(BlockPos.containing(reach.minX, reach.minY, reach.minZ),
+                    BlockPos.containing(reach.maxX, reach.maxY, reach.maxZ))) {
+                if (client.level.getBlockState(pos).is(Blocks.COBWEB)
+                        && WebCatchPrediction.intersects(new AABB(pos), step)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean inCobweb(Minecraft client, AABB body) {
+        var box = body.deflate(1.0e-7);
         for (var pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
                 BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
             if (client.level.getBlockState(pos).is(Blocks.COBWEB) && new AABB(pos).intersects(box)) {
@@ -285,8 +343,7 @@ public final class AutoWebModule extends Module {
     }
 
     private void clearTracking() {
-        previousPositions.clear();
-        motion.clear();
+        tracks.clear();
         launched.clear();
         caught.clear();
         trackedLevel = null;
@@ -300,6 +357,25 @@ public final class AutoWebModule extends Module {
     @EventHandler(priority = 200)
     private void onPreTick(PreTickEvent event) {
         tickSwap(event.client());
+    }
+
+    @EventHandler(priority = 20)
+    private void onAttack(AttackEvent event) {
+        if (!isEnabled() || event.client().level == null) return;
+        if (!(event.client().level.getEntity(event.entityId()) instanceof Player player)) return;
+        var backtrack = Paradox.MODULES.get(BacktrackModule.class);
+        tracks.computeIfAbsent(player, ignored -> new Track(backtrack.serverPosition(player), ticks)).hitAt = ticks;
+    }
+
+    @EventHandler(priority = 5)
+    private void onIncomingPacket(IncomingPacketEvent event) {
+        if (!isEnabled() || !(event.packet() instanceof ClientboundSetEntityMotionPacket motion)) return;
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(motion.id()) instanceof Player player)) return;
+        var track = tracks.get(player);
+        if (track == null || ticks - track.hitAt > HIT_WINDOW) return;
+        track.knockback = motion.movement();
+        track.knockbackAt = ticks;
     }
 
     @EventHandler(priority = 20)

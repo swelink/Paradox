@@ -26,8 +26,6 @@ public final class SprintResetModule extends Module {
     private final IntSetting delay = addSetting(new IntSetting("Delay ticks", 0, 0, 10));
     private final IntSetting release = addSetting(new IntSetting("Release ticks", 1, 1, 10));
     private final BooleanSetting onlyForward = addSetting(new BooleanSetting("Only forward", true));
-    private final BooleanSetting onlyGround = addSetting(new BooleanSetting("Only on ground", false));
-    private final BooleanSetting notInWater = addSetting(new BooleanSetting("Not in water", true));
     private int blockFrom = Integer.MAX_VALUE;
     private int blockUntil = Integer.MIN_VALUE;
 
@@ -43,8 +41,6 @@ public final class SprintResetModule extends Module {
         if (!isEnabled() || player == null || client.level == null || active(player)) return;
         if (!(client.level.getEntity(entityId) instanceof LivingEntity target) || target.hurtTime > Math.min(hurtTime.get() + Targets.latencyTicks(client), 10)) return;
         if (!player.isSprinting() || player.isPassenger() || player.isFallFlying()) return;
-        if (onlyGround.get() && !player.onGround()) return;
-        if (notInWater.get() && player.isInWater()) return;
         Input keys = player.input.keyPresses;
         if (onlyForward.get() && (!keys.forward() || keys.backward() || keys.left() != keys.right())) return;
         if (ThreadLocalRandom.current().nextInt(100) >= chance.get()) return;

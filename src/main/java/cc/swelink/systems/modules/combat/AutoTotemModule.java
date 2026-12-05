@@ -37,12 +37,19 @@ import net.minecraft.world.item.Items;
 
 import org.lwjgl.sdl.SDLMouse;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AutoTotemModule extends Module {
-    private static final int TOTEMGUARD_SPREAD = 200;
+    private static final int TOTEMGUARD_FIRST = 250;
+    private static final int TOTEMGUARD_SPREAD = 450;
+    private static final int TOTEMGUARD_DRAWS = 12;
+    private static final int TOTEMGUARD_WINDOW = 4;
+    private static final double TOTEMGUARD_DEVIATION = 80;
+    private static final double TOTEMGUARD_TRACKED = 2000;
     private static final byte TOTEM_POP = 35;
     private static final int POP_SETTLE_TICKS = 2;
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "TotemGuard"));
@@ -74,6 +81,8 @@ public final class AutoTotemModule extends Module {
     private boolean closedThisTick;
     private int maxTotems;
     private int popTicks = -1;
+    private volatile long popAt;
+    private final ArrayDeque<Double> intervals = new ArrayDeque<>();
     private long wait;
     private Slot target;
     private int destination = -1;
@@ -172,8 +181,7 @@ public final class AutoTotemModule extends Module {
         long now = GameTime.nanos();
         if (hoverStarted == 0) {
             hoverStarted = now;
-            int ms = totemGuard() ? ThreadLocalRandom.current().nextInt(TOTEMGUARD_SPREAD + 1) : delay.get();
-            wait = ms * 1_000_000L;
+            wait = totemGuard() ? totemGuardWait() : delay.get() * 1_000_000L;
         }
         if (now - hoverStarted < wait) return;
         if (silentOpen && grim()) grimHold = true;
@@ -183,6 +191,7 @@ public final class AutoTotemModule extends Module {
                 ContainerInput.SWAP, player);
         clicked = true;
         swapped = now;
+        recordInterval();
         if (silentOpen && grim()) closeSilent(client);
     }
 
@@ -345,6 +354,51 @@ public final class AutoTotemModule extends Module {
         return totems.get(ThreadLocalRandom.current().nextInt(pool));
     }
 
+    private long totemGuardWait() {
+        var random = ThreadLocalRandom.current();
+        long pop = popAt;
+        double elapsed = pop == 0 ? 0 : (System.nanoTime() - pop) / 1_000_000.0;
+        if (pop == 0 || elapsed > TOTEMGUARD_TRACKED || intervals.size() < TOTEMGUARD_WINDOW) {
+            return (long) (random.nextDouble(TOTEMGUARD_FIRST) * 1_000_000L);
+        }
+        double[] draws = new double[TOTEMGUARD_DRAWS];
+        for (int i = 0; i < draws.length; i++) draws[i] = elapsed + random.nextDouble(TOTEMGUARD_SPREAD);
+        Arrays.sort(draws);
+        double best = draws[0];
+        double bestDeviation = -1;
+        for (double draw : draws) {
+            double deviation = deviationWith(draw);
+            if (deviation >= TOTEMGUARD_DEVIATION) {
+                best = draw;
+                break;
+            }
+            if (deviation > bestDeviation) {
+                bestDeviation = deviation;
+                best = draw;
+            }
+        }
+        return (long) ((best - elapsed) * 1_000_000L);
+    }
+
+    private double deviationWith(double next) {
+        double sum = next;
+        for (double interval : intervals) sum += interval;
+        double mean = sum / (intervals.size() + 1);
+        double squares = (next - mean) * (next - mean);
+        for (double interval : intervals) squares += (interval - mean) * (interval - mean);
+        return Math.sqrt(squares / intervals.size());
+    }
+
+    private void recordInterval() {
+        long pop = popAt;
+        if (pop == 0) return;
+        popAt = 0;
+        double interval = (System.nanoTime() - pop) / 1_000_000.0;
+        if (interval > TOTEMGUARD_TRACKED) return;
+        intervals.addLast(interval);
+        while (intervals.size() > TOTEMGUARD_WINDOW) intervals.removeFirst();
+    }
+
     private boolean still() {
         return !sentSprint && !sentInput.forward() && !sentInput.backward() && !sentInput.left() && !sentInput.right()
                 && !sentInput.jump() && !sentInput.shift();
@@ -365,6 +419,7 @@ public final class AutoTotemModule extends Module {
                 && entityEvent.getEventId() == TOTEM_POP
                 && ((EntityEventPacketAccessor) entityEvent).paradox$entityId() == player.getId()) {
             popTicks = POP_SETTLE_TICKS;
+            popAt = System.nanoTime();
         }
     }
 

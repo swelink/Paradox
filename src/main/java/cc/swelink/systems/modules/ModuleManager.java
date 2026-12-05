@@ -85,6 +85,7 @@ import cc.swelink.systems.modules.render.TargetHudModule;
 import cc.swelink.systems.modules.render.AmbienceModule;
 import cc.swelink.systems.modules.render.PostProcessingModule;
 import cc.swelink.systems.modules.render.BrutalModule;
+import cc.swelink.systems.modules.render.HitEffectsModule;
 import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.WatermarkModule;
@@ -216,6 +217,7 @@ public class ModuleManager {
         register(new PromoModule());
         register(targetHud);
         register(new TargetEspModule());
+        register(new HitEffectsModule());
         register(new BrutalModule());
         register(new AmbienceModule());
         register(new PostProcessingModule());

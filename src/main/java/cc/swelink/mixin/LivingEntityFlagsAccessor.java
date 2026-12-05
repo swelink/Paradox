@@ -13,6 +13,11 @@ public interface LivingEntityFlagsAccessor {
         throw new AssertionError();
     }
 
+    @Accessor("DATA_HEALTH_ID")
+    static EntityDataAccessor<Float> paradox$health() {
+        throw new AssertionError();
+    }
+
     @Accessor("lerpYHeadRot")
     double paradox$lerpYHeadRot();
 

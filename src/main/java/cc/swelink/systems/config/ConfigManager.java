@@ -9,6 +9,7 @@ import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.StringSetting;
 import cc.swelink.settings.Setting;
 import cc.swelink.systems.hud.PlacedHudElement;
+import cc.swelink.systems.modules.combat.AutoMaceModule;
 import cc.swelink.systems.modules.combat.MaceAuraModule;
 import cc.swelink.systems.modules.movement.ElytraBoostModule;
 import cc.swelink.systems.modules.Module;
@@ -137,6 +138,7 @@ public final class ConfigManager {
                 if (module instanceof DynamicIslandModule) key = renamedIsland ? "DynamicIslandModule" : "WatermarkModule";
                 if (!modules.has(key) && module instanceof ElytraBoostModule && modules.has("ElytraFlyModule")) key = "ElytraFlyModule";
                 if (!modules.has(key) && module instanceof MaceAuraModule && modules.has("AutoMaceModule")) key = "AutoMaceModule";
+                if (module instanceof AutoMaceModule && !modules.has("MaceAuraModule")) continue;
                 if (!modules.has(key)) continue;
                 var data = modules.getAsJsonObject(key);
                 boolean enabled = bool(data.get("enabled"));

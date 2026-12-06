@@ -6,6 +6,7 @@ import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class EnemyRaycast {
@@ -33,5 +34,22 @@ public final class EnemyRaycast {
         if (point == null) return null;
         var hit = new EntityHitResult(target, RotationUtils.nearestPoint(point, hitbox));
         return AttackUtils.isInRange(player, hit) ? hit : null;
+    }
+
+    public static EntityHitResult nearest(Minecraft client, Rotation rotation) {
+        var eyes = client.player.getEyePosition();
+        EntityHitResult best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Player candidate : client.level.players()) {
+            if (candidate == client.player || !Targets.attackable(client, candidate)) continue;
+            var hit = trace(client, candidate, rotation);
+            if (hit == null) continue;
+            double distance = hit.getLocation().distanceToSqr(eyes);
+            if (distance < bestDistance) {
+                best = hit;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 }

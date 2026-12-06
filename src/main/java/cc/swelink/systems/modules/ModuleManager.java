@@ -22,6 +22,7 @@ import cc.swelink.systems.modules.combat.SafeAnchorModule;
 import cc.swelink.systems.modules.combat.AutoCrystalModule;
 import cc.swelink.systems.modules.combat.CrystalAuraModule;
 import cc.swelink.systems.modules.combat.MaceAuraModule;
+import cc.swelink.systems.modules.combat.AutoMaceModule;
 import cc.swelink.systems.modules.combat.DiveMaceModule;
 import cc.swelink.systems.modules.combat.AutoTrapModule;
 import cc.swelink.systems.modules.combat.AutoCartModule;
@@ -154,6 +155,7 @@ public class ModuleManager {
         register(spearSwap);
         register(maceAura);
         register(new DiveMaceModule());
+        register(new AutoMaceModule());
         register(velocity);
         register(new AutoAnchorModule());
         register(new AnchorAuraModule());

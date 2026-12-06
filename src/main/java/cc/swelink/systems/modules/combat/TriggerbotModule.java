@@ -11,10 +11,8 @@ import cc.swelink.utils.combat.AttackUtils;
 import cc.swelink.utils.combat.CriticalHitTiming;
 import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
-import cc.swelink.utils.combat.Targets;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.SlotSelection;
-import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationRaycast;
 
 import net.minecraft.client.Minecraft;
@@ -39,7 +37,7 @@ public final class TriggerbotModule extends Module {
             return;
         }
         var rotation = RotationRaycast.interactionRotation(client, 1);
-        attack(client, raycast.target() ? nearestTrace(client, rotation) : client.hitResult);
+        attack(client, raycast.target() ? EnemyRaycast.nearest(client, rotation) : client.hitResult);
     }
 
     @Override
@@ -72,22 +70,5 @@ public final class TriggerbotModule extends Module {
         if (player.isUsingItem() && multiActions.attackWhileUsing(client, () -> AttackUtils.attack(client, target))) return;
         if (player.isUsingItem() && !multiActions.holdsWhileAttacking(player)) return;
         AttackUtils.attack(client, target);
-    }
-
-    private static EntityHitResult nearestTrace(Minecraft client, Rotation rotation) {
-        var eyes = client.player.getEyePosition();
-        EntityHitResult best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (Player candidate : client.level.players()) {
-            if (candidate == client.player || !Targets.attackable(client, candidate)) continue;
-            var hit = EnemyRaycast.trace(client, candidate, rotation);
-            if (hit == null) continue;
-            double distance = hit.getLocation().distanceToSqr(eyes);
-            if (distance < bestDistance) {
-                best = hit;
-                bestDistance = distance;
-            }
-        }
-        return best;
     }
 }

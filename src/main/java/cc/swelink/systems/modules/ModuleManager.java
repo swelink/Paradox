@@ -21,7 +21,7 @@ import cc.swelink.systems.modules.combat.AutoAnchorModule;
 import cc.swelink.systems.modules.combat.SafeAnchorModule;
 import cc.swelink.systems.modules.combat.AutoCrystalModule;
 import cc.swelink.systems.modules.combat.CrystalAuraModule;
-import cc.swelink.systems.modules.combat.AutoMaceModule;
+import cc.swelink.systems.modules.combat.MaceAuraModule;
 import cc.swelink.systems.modules.combat.DiveMaceModule;
 import cc.swelink.systems.modules.combat.AutoTrapModule;
 import cc.swelink.systems.modules.combat.AutoCartModule;
@@ -130,7 +130,7 @@ public class ModuleManager {
         var criticals = new CriticalsModule();
         var shieldBreaker = new ShieldbreakerModule();
         var spearSwap = new SpearSwapModule();
-        var autoMace = new AutoMaceModule();
+        var maceAura = new MaceAuraModule();
         var autoCrystal = new AutoCrystalModule();
         var autoDrain = new AutoDrainModule();
         var autoWeb = new AutoWebModule();
@@ -152,7 +152,7 @@ public class ModuleManager {
         register(criticals);
         register(shieldBreaker);
         register(spearSwap);
-        register(autoMace);
+        register(maceAura);
         register(new DiveMaceModule());
         register(velocity);
         register(new AutoAnchorModule());

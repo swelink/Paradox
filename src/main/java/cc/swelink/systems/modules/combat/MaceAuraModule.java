@@ -34,7 +34,7 @@ import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.function.Predicate;
 
-public final class AutoMaceModule extends Module {
+public final class MaceAuraModule extends Module {
     private final BooleanSetting shieldBreaker = addSetting(new BooleanSetting("Shield breaker", true));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
@@ -58,8 +58,8 @@ public final class AutoMaceModule extends Module {
     private long switchTick;
     private long restoreTick;
 
-    public AutoMaceModule() {
-        super("AutoMace", "Automacing the mace", Category.COMBAT);
+    public MaceAuraModule() {
+        super("MaceAura", "Maces close to players", Category.COMBAT);
         switchDelay.visibleWhen(shieldBreaker::get);
     }
 

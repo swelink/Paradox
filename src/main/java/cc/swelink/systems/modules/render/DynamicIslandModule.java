@@ -207,7 +207,7 @@ public final class DynamicIslandModule extends Module implements PlacedHudElemen
         float scale = placement.renderScale(client);
         pose.scale(scale);
         try (var renderer = new Renderer2D(graphics)) {
-            TextRenderer title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            TextRenderer title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             float logoWidth = LOGO_HEIGHT * LOGO_ASPECT;
             float contentLeft = LOGO_INSET + logoWidth + LOGO_GAP;
             float digitWidth = 0;

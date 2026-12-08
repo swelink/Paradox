@@ -71,7 +71,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
                         ThemeColors.hudHeader(), edges);
                 renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + PADDING,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
-                var title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+                var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
                 title.draw("Inventory", x + PADDING + ICON_SIZE + ICON_GAP,
                         title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
                 for (int i = 0; i < COLUMNS * ROWS; i++) {

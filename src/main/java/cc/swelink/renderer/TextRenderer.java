@@ -13,18 +13,38 @@ import java.util.Map;
 
 public final class TextRenderer {
     public enum Font {
-        INTER("inter-regular"),
-        INTER_MEDIUM("inter-medium");
+        REGULAR("regular"),
+        MEDIUM("medium");
 
+        final String weight;
+
+        Font(String weight) {
+            this.weight = weight;
+        }
+    }
+
+    public enum Family {
+        INTER("Inter", "inter", 0.727f),
+        NUNITO("Nunito", "nunito", 0.705f);
+
+        public final String title;
         final String resourceName;
+        final float capHeight;
 
-        Font(String resourceName) {
+        Family(String title, String resourceName, float capHeight) {
+            this.title = title;
             this.resourceName = resourceName;
+            this.capHeight = capHeight;
+        }
+
+        public static Family named(String title) {
+            for (Family family : values()) if (family.title.equals(title)) return family;
+            return INTER;
         }
     }
 
     private static final int MAX_CACHED_LAYOUTS = 1024;
-    private static final float CAP_HEIGHT = 0.727f;
+    private static volatile Family family = Family.INTER;
     private static final Map<Key, Layout> CACHE = new LinkedHashMap<>(128, .75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Key, Layout> entry) {
@@ -35,7 +55,7 @@ public final class TextRenderer {
     private final Font font;
 
     TextRenderer(Renderer2D renderer) {
-        this(renderer, Font.INTER);
+        this(renderer, Font.REGULAR);
     }
 
     TextRenderer(Renderer2D renderer, Font font) {
@@ -59,14 +79,18 @@ public final class TextRenderer {
     record Layout(FontAtlas font, List<Quad> glyphs, Metrics metrics, Bounds bounds) {
     }
 
-    private record Key(String text, float size, float wrap, Font font) {
+    private record Key(String text, float size, float wrap, Family family, Font font) {
+    }
+
+    public static void family(Family family) {
+        TextRenderer.family = family;
     }
 
     public float lineHeight(float size) {
         if (!validSize(size)) {
             return 0;
         }
-        var font = FontAtlas.forFont(this.font);
+        var font = FontAtlas.forFont(family, this.font);
         return font.lineHeight * size / font.fontSize;
     }
 
@@ -74,12 +98,12 @@ public final class TextRenderer {
         if (!validSize(size)) {
             return 0;
         }
-        var font = FontAtlas.forFont(this.font);
+        var font = FontAtlas.forFont(family, this.font);
         return font.ascent * size / font.fontSize;
     }
 
     public static boolean canDisplay(Font font, int codepoint) {
-        return Character.isWhitespace(codepoint) || FontAtlas.forFont(font).has(codepoint);
+        return Character.isWhitespace(codepoint) || FontAtlas.forFont(family, font).has(codepoint);
     }
 
     public Metrics measure(String text, float size) {
@@ -161,11 +185,11 @@ public final class TextRenderer {
     }
 
     public float capHeight(float size) {
-        return size * CAP_HEIGHT;
+        return size * family.capHeight;
     }
 
     public float topInBox(float y, float height, float size) {
-        return y + (height + size * CAP_HEIGHT) * .5f - ascent(size);
+        return y + (height + size * family.capHeight) * .5f - ascent(size);
     }
 
     public static synchronized void shutdown() {
@@ -178,7 +202,7 @@ public final class TextRenderer {
             return new Layout(null, List.of(), new Metrics(0, 0), new Bounds(0, 0, 0, 0));
         }
         synchronized (TextRenderer.class) {
-            return CACHE.computeIfAbsent(new Key(text, size, wrap, font), TextRenderer::createLayout);
+            return CACHE.computeIfAbsent(new Key(text, size, wrap, family, font), TextRenderer::createLayout);
         }
     }
 
@@ -187,7 +211,7 @@ public final class TextRenderer {
     }
 
     private static Layout createLayout(Key key) {
-        FontAtlas font = FontAtlas.forFont(key.font);
+        FontAtlas font = FontAtlas.forFont(key.family, key.font);
         List<Quad> quads = new ArrayList<>();
         float scale = key.size / font.fontSize;
         float lineHeight = font.lineHeight * scale;

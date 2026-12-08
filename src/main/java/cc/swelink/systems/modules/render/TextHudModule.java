@@ -37,7 +37,7 @@ public final class TextHudModule extends Module implements PlacedHudElement {
         pose.pushMatrix();
         pose.scale(placement.renderScale(client));
         try (var renderer = new Renderer2D(graphics)) {
-            TextRenderer title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            TextRenderer title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             float textWidth = title.measure(text.get(), FONT_SIZE).width();
             float height = title.lineHeight(FONT_SIZE);
             placement.updateAnchored(client, textWidth, height, height);

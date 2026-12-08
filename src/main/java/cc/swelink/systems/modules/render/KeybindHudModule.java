@@ -98,7 +98,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
         pose.pushMatrix();
         pose.scale(placement.renderScale(client));
         try (var renderer = new Renderer2D(graphics)) {
-            var title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             float targetWidth = PADDING * 2 + ICON_SIZE + ICON_GAP + title.measure("Keybinds", TITLE_SIZE).width();
             for (var row : rows) {
                 var animation = row.getValue();

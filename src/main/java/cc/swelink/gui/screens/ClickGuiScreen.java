@@ -316,7 +316,7 @@ public class ClickGuiScreen extends Screen {
         graphics.nextStratum();
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale());
-        try (Renderer2D renderer = new Renderer2D(graphics, TextRenderer.Font.INTER)) {
+        try (Renderer2D renderer = new Renderer2D(graphics, TextRenderer.Font.REGULAR)) {
             float centerX = screenWidth() / 2;
             float centerY = screenHeight() / 2;
             graphics.pose().translate(centerX, centerY);
@@ -442,7 +442,7 @@ public class ClickGuiScreen extends Screen {
                 drawBackground(renderer, panel, rows, body);
             }
             float centerY = top + HEADER_HEIGHT / 2;
-            var title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             String name = panel.category.title();
             float iconX = panel.x + HEADER_PAD;
             renderer.textures.icon(panel.category.icon(), iconX, centerY - CATEGORY_ICON / 2, CATEGORY_ICON, ClickGuiStyle.TITLE);

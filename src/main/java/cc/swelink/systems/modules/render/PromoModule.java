@@ -58,7 +58,7 @@ public final class PromoModule extends Module implements PlacedHudElement {
         pose.pushMatrix();
         pose.scale(placement.renderScale(client));
         try (var renderer = new Renderer2D(graphics)) {
-            TextRenderer title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            TextRenderer title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             if (offsets == null) {
                 offsets = new float[glyphs.length + 1];
                 StringBuilder prefix = new StringBuilder();

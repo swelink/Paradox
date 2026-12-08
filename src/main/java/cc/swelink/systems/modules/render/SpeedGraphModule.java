@@ -112,7 +112,7 @@ public final class SpeedGraphModule extends Module implements PlacedHudElement {
                 int accent = ThemeColors.primary();
                 renderer.textures.icon(Paradox.id("icons/hud/flash.png"), x + PADDING,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
-                var title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+                var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
                 title.draw("Speed", x + PADDING + ICON_SIZE + ICON_GAP,
                         title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
                 long now = System.nanoTime();

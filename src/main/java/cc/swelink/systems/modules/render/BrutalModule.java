@@ -93,7 +93,7 @@ public final class BrutalModule extends Module {
         float centerX = graphics.guiWidth() / 2f;
         float centerY = graphics.guiHeight() / 2f;
         var pose = graphics.pose();
-        try (var renderer = new Renderer2D(graphics, TextRenderer.Font.INTER_MEDIUM)) {
+        try (var renderer = new Renderer2D(graphics, TextRenderer.Font.MEDIUM)) {
             float flash = 1 - FrameClock.smoothStep(Math.min(sinceKill / FLASH_TIME, 1));
             if (flash > 0) {
                 renderer.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(),

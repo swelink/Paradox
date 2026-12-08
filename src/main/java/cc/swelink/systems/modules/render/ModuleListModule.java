@@ -106,7 +106,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
         pose.pushMatrix();
         float scale = placement.renderScale(client);
         pose.scale(scale);
-        try (var renderer = new Renderer2D(graphics, TextRenderer.Font.INTER_MEDIUM)) {
+        try (var renderer = new Renderer2D(graphics, TextRenderer.Font.MEDIUM)) {
             boolean left = placement.alignLeft();
             var rows = new ArrayList<Row>();
             float width = 0;

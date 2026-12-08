@@ -51,7 +51,7 @@ public final class MenuText {
         int[] runColor = {color};
         boolean supported = text.accept((index, style, original) -> {
             int codepoint = Character.isSpaceChar(original) ? ' ' : original;
-            if (!TextRenderer.canDisplay(TextRenderer.Font.INTER, codepoint)) return false;
+            if (!TextRenderer.canDisplay(TextRenderer.Font.REGULAR, codepoint)) return false;
             int styled = style.getColor() == null ? color : ARGB.color(ARGB.alpha(color), style.getColor().getValue());
             if (styled != runColor[0] && !current.isEmpty()) {
                 runs.add(new Run(current.toString(), runColor[0]));

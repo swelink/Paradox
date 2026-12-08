@@ -112,7 +112,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         float scale = placement.renderScale(client);
         pose.scale(scale);
         try (var renderer = new Renderer2D(graphics)) {
-            var title = renderer.text.withFont(TextRenderer.Font.INTER_MEDIUM);
+            var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             float digitWidth = 0;
             for (int digit = 0; digit <= 9; digit++) {
                 digitWidth = Math.max(digitWidth, renderer.text.measure(Integer.toString(digit), FONT_SIZE).width());

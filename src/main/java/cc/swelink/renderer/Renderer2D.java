@@ -28,7 +28,7 @@ public final class Renderer2D implements AutoCloseable {
     private float opacity = 1;
 
     public Renderer2D(GuiGraphicsExtractor graphics) {
-        this(graphics, TextRenderer.Font.INTER);
+        this(graphics, TextRenderer.Font.REGULAR);
     }
 
     public Renderer2D(GuiGraphicsExtractor graphics, TextRenderer.Font font) {

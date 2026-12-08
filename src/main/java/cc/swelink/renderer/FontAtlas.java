@@ -13,11 +13,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.EnumMap;
 import java.util.Map;
 
 final class FontAtlas {
-    private static final Map<TextRenderer.Font, FontAtlas> FONTS = new EnumMap<>(TextRenderer.Font.class);
+    private static final Map<String, FontAtlas> FONTS = new HashMap<>();
 
     record Glyph(float offsetX, float offsetY, float width, float height,
                  float u0, float v0, float u1, float v1, float advance) {
@@ -35,8 +34,8 @@ final class FontAtlas {
     private GpuTexture texture;
     private GpuTextureView view;
 
-    static synchronized FontAtlas forFont(TextRenderer.Font font) {
-        return FONTS.computeIfAbsent(font, key -> new FontAtlas(key.resourceName));
+    static synchronized FontAtlas forFont(TextRenderer.Family family, TextRenderer.Font font) {
+        return FONTS.computeIfAbsent(family.resourceName + "-" + font.weight, FontAtlas::new);
     }
 
     private FontAtlas(String fontName) {

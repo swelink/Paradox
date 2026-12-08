@@ -143,10 +143,9 @@ public class ClickGuiScreen extends Screen {
     private Screen returnTo;
     private Screen cleanViewBackground;
     private float deltaTime;
-    private float panelFade = 1;
-    private boolean fadeIn;
     private boolean open;
     private boolean closing;
+    private Runnable afterClose;
     private boolean describing;
     private Module describedModule;
     private Module shownDescription;
@@ -198,10 +197,8 @@ public class ClickGuiScreen extends Screen {
         if (opening) {
             closing = false;
             capturedBindKey = -1;
-            windowPop.reset(fadeIn ? 1 : 0);
+            windowPop.reset(0);
         }
-        panelFade = fadeIn ? 0 : 1;
-        fadeIn = false;
         if (panels.isEmpty()) layoutPanels();
         for (Panel panel : panels) {
             clampPanel(panel);
@@ -289,7 +286,6 @@ public class ClickGuiScreen extends Screen {
         }
         updateAnimations();
         windowPop.update(closing ? 0 : 1, POP_SPEED, 0.85f, deltaTime);
-        panelFade = Math.min(1, panelFade + deltaTime / 0.07f);
 
         float x = guiMouseX(mouseX);
         float y = guiMouseY(mouseY);
@@ -319,7 +315,6 @@ public class ClickGuiScreen extends Screen {
             graphics.pose().translate(centerX, centerY);
             graphics.pose().scale(windowZoom());
             graphics.pose().translate(-centerX, -centerY);
-            float opacity = FrameClock.smoothStep(panelFade);
             List<float[]> drawn = new ArrayList<>();
             for (Panel panel : panels) {
                 float[] bounds = {panel.x, panel.y - HEADER_HEIGHT, PANEL_WIDTH,
@@ -327,13 +322,11 @@ public class ClickGuiScreen extends Screen {
                 if (overlapsAny(bounds, drawn)) BlurRenderer.endGroup(renderer);
                 drawn.add(bounds);
                 boolean top = panel == hoveredPanel;
-                drawPanel(renderer, panel, top ? x : -1, top ? y : -1, opacity);
+                drawPanel(renderer, panel, top ? x : -1, top ? y : -1);
             }
             if (searchVisible()) {
                 if (overlapsAny(search.bounds(), drawn)) BlurRenderer.endGroup(renderer);
-                renderer.opacity(opacity);
                 search.draw(renderer, screenWidth(), screenHeight(), deltaTime);
-                renderer.opacity(1);
             }
             drawDescription(renderer, x, y);
         } finally {
@@ -388,14 +381,25 @@ public class ClickGuiScreen extends Screen {
         return module instanceof HudElement;
     }
 
-    public void carryWindow() {
-        fadeIn = true;
+    public void openHudEditor() {
+        closeThen(() -> {
+            Screen back = returnTo;
+            returnTo = null;
+            minecraft.gui.setScreen(new HudEditorScreen(manager, accent, back, true));
+        });
     }
 
-    public void openHudEditor() {
-        Screen back = returnTo;
-        returnTo = null;
-        minecraft.gui.setScreen(new HudEditorScreen(manager, accent, back, true));
+    void closeThen(Runnable action) {
+        if (!open) {
+            action.run();
+            return;
+        }
+        afterClose = action;
+        onClose();
+    }
+
+    boolean closing() {
+        return closing;
     }
 
     private void drawDescription(Renderer2D renderer, float mouseX, float mouseY) {
@@ -426,12 +430,11 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private void drawPanel(Renderer2D renderer, Panel panel, float mouseX, float mouseY, float opacity) {
+    private void drawPanel(Renderer2D renderer, Panel panel, float mouseX, float mouseY) {
         List<Row> rows = rows(panel);
         float body = visibleBodyHeight(panel, rows);
         float top = panel.y - HEADER_HEIGHT;
         float height = HEADER_HEIGHT + body;
-        renderer.opacity(opacity);
         try {
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
                 renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, bodyColor());
@@ -454,7 +457,7 @@ public class ClickGuiScreen extends Screen {
                     }
                 }
                 float separatorY = panel.y + SEPARATOR_OFFSET;
-                renderer.opacity(opacity);
+                renderer.opacity(1);
                 drawSeparator(renderer, panel.x, separatorY, top, height);
             }
         } finally {
@@ -1544,7 +1547,12 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (closing && windowPop.value() <= CLOSED && minecraft.gui.screen() == this) {
+        if (!closing || windowPop.value() > CLOSED) return;
+        Runnable action = afterClose;
+        afterClose = null;
+        if (action != null) {
+            action.run();
+        } else if (minecraft.gui.screen() == this) {
             minecraft.gui.setScreen(returnTo);
             returnTo = null;
         }
@@ -1559,6 +1567,7 @@ public class ClickGuiScreen extends Screen {
         configPanel.unfocus();
         open = false;
         closing = false;
+        afterClose = null;
         windowPop.reset(0);
         releaseDrags();
         if (owner != null) owner.setEnabled(false);
@@ -1568,6 +1577,7 @@ public class ClickGuiScreen extends Screen {
     public boolean reopen() {
         if (!open) return false;
         closing = false;
+        afterClose = null;
         return true;
     }
 

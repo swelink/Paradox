@@ -92,6 +92,7 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (hudPanel.closing()) return true;
         if (hudPanel.contains(event.x(), event.y()) || hudPanel.isTyping()) {
             panelDragging = true;
             return hudPanel.mouseClicked(event, doubleClick);
@@ -101,6 +102,7 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (hudPanel.closing()) return true;
         if (panelDragging) return hudPanel.mouseDragged(event, deltaX, deltaY);
         return overlay.mouseDragged(event, deltaX, deltaY) || super.mouseDragged(event, deltaX, deltaY);
     }
@@ -116,6 +118,7 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (hudPanel.closing()) return true;
         if (hudPanel.contains(mouseX, mouseY)) return hudPanel.mouseScrolled(mouseX, mouseY, horizontal, vertical);
         return overlay.mouseScrolled(mouseX, mouseY, horizontal, vertical)
                 || super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
@@ -123,6 +126,7 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (hudPanel.closing()) return true;
         boolean escape = event.key() == InputConstants.KEY_ESCAPE;
         if ((!escape || hudPanel.isTyping()) && hudPanel.keyPressed(event)) return true;
         return super.keyPressed(event);
@@ -153,12 +157,12 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (switched) manager.get(ClickGuiModule.class).returnFromHudEditor();
+        if (switched) hudPanel.closeThen(() -> manager.get(ClickGuiModule.class).returnFromHudEditor());
         else exit();
     }
 
     public void exit() {
-        minecraft.gui.setScreen(returnTo);
+        hudPanel.closeThen(() -> minecraft.gui.setScreen(returnTo));
     }
 
     @Override

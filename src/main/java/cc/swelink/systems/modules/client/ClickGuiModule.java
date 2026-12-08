@@ -78,7 +78,6 @@ public class ClickGuiModule extends Module {
         if (current instanceof HudEditorScreen editor) {
             screen.returnTo(editor.returnTo());
             screen.cleanViewBackground(editor.returnTo());
-            screen.carryWindow();
         } else if (current != screen) {
             screen.returnTo(restorable(current) ? current : null);
             screen.cleanViewBackground(current);

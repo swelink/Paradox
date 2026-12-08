@@ -5,11 +5,7 @@
     "glow_v1": {},
     "glow_h2": {},
     "glow_v2": {},
-    "trail_history": {
-      "persistent": true
-    },
-    "trail_next": {},
-    "trail_premult": {}
+    "glow_composite": {}
   },
   "passes": [
     {
@@ -26,107 +22,11 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/hand_trail",
-      "inputs": [
-        {
-          "sampler_name": "Mask",
-          "target": "hand_mask"
-        },
-        {
-          "sampler_name": "History",
-          "target": "trail_history",
-          "bilinear": true
-        }
-      ],
-      "output": "trail_next",
-      "uniforms": {
-        "TrailConfig": [
-          {
-            "name": "Motion",
-            "type": "vec4",
-            "value": [
-              0.0,
-              0.0,
-              1.0,
-              0.0
-            ]
-          },
-          {
-            "name": "Row0",
-            "type": "vec4",
-            "value": [
-              1.0,
-              0.0,
-              0.0,
-              1.0
-            ]
-          },
-          {
-            "name": "Row1",
-            "type": "vec4",
-            "value": [
-              0.0,
-              1.0,
-              0.0,
-              1.0
-            ]
-          },
-          {
-            "name": "Row2",
-            "type": "vec4",
-            "value": [
-              0.0,
-              0.0,
-              1.0,
-              0.0
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "minecraft:post/blit",
-      "inputs": [
-        {
-          "sampler_name": "In",
-          "target": "trail_next"
-        }
-      ],
-      "output": "trail_history",
-      "uniforms": {
-        "BlitConfig": [
-          {
-            "name": "ColorModulate",
-            "type": "vec4",
-            "value": [
-              1.0,
-              1.0,
-              1.0,
-              1.0
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/hand_trail_shape",
-      "inputs": [
-        {
-          "sampler_name": "In",
-          "target": "trail_next"
-        }
-      ],
-      "output": "trail_premult"
-    },
-    {
-      "vertex_shader": "minecraft:core/screenquad",
       "fragment_shader": "paradox:post/glow_blur",
       "inputs": [
         {
           "sampler_name": "In",
-          "target": "trail_premult",
+          "target": "hand_mask",
           "bilinear": true
         }
       ],
@@ -834,11 +734,11 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/hand_trail_resolve",
+      "fragment_shader": "paradox:post/glow",
       "inputs": [
         {
           "sampler_name": "In",
-          "target": "trail_next"
+          "target": "hand_mask"
         },
         {
           "sampler_name": "Glow",
@@ -846,7 +746,7 @@
           "bilinear": true
         }
       ],
-      "output": "minecraft:main",
+      "output": "glow_composite",
       "uniforms": {
         "GlowConfig": [
           {
@@ -869,6 +769,36 @@
               1.0,
               1.0,
               1.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/hand_fire",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "glow_composite"
+        },
+        {
+          "sampler_name": "Mask",
+          "target": "hand_mask",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": {
+        "FireConfig": [
+          {
+            "name": "Settings",
+            "type": "vec4",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ]
           }
         ]

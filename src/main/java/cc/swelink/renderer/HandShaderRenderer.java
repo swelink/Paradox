@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 
 public final class HandShaderRenderer implements AutoCloseable {
     public static final Identifier POST_EFFECT = Paradox.id("hand_shaders");
-    public static final Identifier TRAIL_EFFECT = Paradox.id("hand_trail");
+    public static final Identifier FIRE_EFFECT = Paradox.id("hand_fire");
     private TextureTarget mask;
     private SubmitNodeStorage heldItems = new SubmitNodeStorage();
     private boolean releaseRequested;

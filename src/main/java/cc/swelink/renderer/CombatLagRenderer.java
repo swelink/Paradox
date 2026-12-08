@@ -4,18 +4,26 @@ import cc.swelink.Paradox;
 import cc.swelink.systems.modules.combat.BacktrackModule;
 import cc.swelink.systems.modules.combat.FakeLagModule;
 import cc.swelink.systems.modules.combat.KnockbackDelayModule;
+import cc.swelink.utils.network.ServerEntityTracker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -30,14 +38,38 @@ public final class CombatLagRenderer {
                     .withLocation(Paradox.id("pipeline/combat_lag_box"))
                     .withDepthStencilState(Optional.empty()).withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build()).createRenderSetup());
+    private static final RenderPipeline GHOST = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Paradox.id("pipeline/combat_lag_ghost"))
+            .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+    private static final RenderPipeline FLAT_GHOST = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Paradox.id("pipeline/flat_ghost"))
+            .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("FLAT")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+    private static final Map<Identifier, RenderType> GHOST_TYPES = new HashMap<>();
+    private static final RenderPipeline FLAT_GHOST_DEPTH = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Paradox.id("pipeline/flat_ghost_depth"))
+            .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("FLAT")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, 0)).build();
+    private static final Map<Identifier, RenderType> FLAT_GHOST_TYPES = new HashMap<>();
+    private static final Map<Identifier, RenderType> FLAT_GHOST_DEPTH_TYPES = new HashMap<>();
+    public static final int GHOST_COLOR = ARGB.white(191);
     private static final int[][] FACES = {
             {0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
             {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}
     };
 
-    private static final float SMOOTHING = 18;
-    private static final Map<String, AABB> displayed = new HashMap<>();
-    private static long lastFrame;
+    private static EntityRenderState ghost;
+    private static int ghostColor = GHOST_COLOR;
+    private static boolean flatGhost;
 
     private CombatLagRenderer() {
     }
@@ -46,31 +78,94 @@ public final class CombatLagRenderer {
         if (state.cameraRenderState.isPanoramicMode) return;
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
-        var targets = new HashMap<String, AABB>();
-        var backtrack = Paradox.MODULES.get(BacktrackModule.class).serverBox(client);
-        if (backtrack != null) targets.put("backtrack", backtrack);
-        var fakeLag = Paradox.MODULES.get(FakeLagModule.class).serverBox(client);
-        if (fakeLag != null) targets.put("fakelag", fakeLag);
-        Paradox.MODULES.get(KnockbackDelayModule.class).serverBoxes(client)
-                .forEach((id, box) -> targets.put("knockback:" + id, box));
-        long now = System.nanoTime();
-        float delta = lastFrame == 0 ? 0 : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
-        lastFrame = now;
-        float amount = 1 - (float) Math.exp(-SMOOTHING * delta);
-        displayed.keySet().retainAll(targets.keySet());
-        for (var target : targets.entrySet()) {
-            var current = displayed.get(target.getKey());
-            var box = current == null || target.getKey().equals("fakelag") ? target.getValue()
-                    : lerp(current, target.getValue(), amount);
-            displayed.put(target.getKey(), box);
-            drawBox(box, ARGB.multiplyAlpha(ThemeColors.primary(), 0.18f), pose, state, collector);
+        float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var backtrack = Paradox.MODULES.get(BacktrackModule.class);
+        var backtracked = backtrack.ghost(client);
+        if (backtracked != null) {
+            var tracked = backtrack.serverState(backtracked);
+            if (tracked != null) submitTracked(client, backtracked, tracked, partialTick, pose, state, collector);
+            else submitGhost(client, client.getEntityRenderDispatcher().extractEntity(backtracked, partialTick),
+                    backtrack.serverPosition(backtracked), pose, state, collector);
+        }
+        var fakeLag = Paradox.MODULES.get(FakeLagModule.class);
+        var fakeLagPosition = fakeLag.ghostPosition(client);
+        if (fakeLagPosition != null) {
+            var snapshot = fakeLag.ghostState(partialTick);
+            submitGhost(client, snapshot != null ? snapshot : client.getEntityRenderDispatcher().extractEntity(client.player, partialTick),
+                    fakeLagPosition, pose, state, collector);
+        }
+        Paradox.MODULES.get(KnockbackDelayModule.class).ghosts(client).forEach((player, tracked) ->
+                submitTracked(client, player, tracked, partialTick, pose, state, collector));
+    }
+
+    private static void submitTracked(Minecraft client, Player player, ServerEntityTracker.Tracked tracked, float partialTick,
+                                      PoseStack pose, LevelRenderState level, SubmitNodeCollector collector) {
+        var state = client.getEntityRenderDispatcher().extractEntity(player, partialTick);
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = tracked.bodyRot(partialTick);
+            living.yRot = Mth.wrapDegrees(tracked.headYaw(partialTick) - living.bodyRot);
+            living.xRot = tracked.xRot(partialTick);
+            living.walkAnimationPos = tracked.walkPosition(partialTick);
+            living.walkAnimationSpeed = tracked.walkSpeed(partialTick);
+        }
+        submitGhost(client, state, tracked.shownPosition(partialTick), pose, level, collector);
+    }
+
+    public static void submitFlatGhost(EntityRenderState state, Vec3 position, int color, PoseStack pose,
+                                       LevelRenderState level, SubmitNodeCollector collector) {
+        ghostColor = color;
+        flatGhost = true;
+        try {
+            submitGhost(Minecraft.getInstance(), state, position, pose, level, collector);
+        } finally {
+            ghostColor = GHOST_COLOR;
+            flatGhost = false;
         }
     }
 
-    private static AABB lerp(AABB from, AABB to, float amount) {
-        return new AABB(from.minX + (to.minX - from.minX) * amount, from.minY + (to.minY - from.minY) * amount,
-                from.minZ + (to.minZ - from.minZ) * amount, from.maxX + (to.maxX - from.maxX) * amount,
-                from.maxY + (to.maxY - from.maxY) * amount, from.maxZ + (to.maxZ - from.maxZ) * amount);
+    private static void submitGhost(Minecraft client, EntityRenderState state, Vec3 position, PoseStack pose,
+                                    LevelRenderState level, SubmitNodeCollector collector) {
+        var dispatcher = client.getEntityRenderDispatcher();
+        state.displayFireAnimation = false;
+        state.outlineColor = EntityRenderState.NO_OUTLINE;
+        state.nameTag = null;
+        state.scoreText = null;
+        state.leashStates = null;
+        state.shadowPieces.clear();
+        var camera = level.cameraRenderState.pos;
+        ghost = state;
+        try {
+            dispatcher.submit(state, level.cameraRenderState, position.x - camera.x, position.y - camera.y,
+                    position.z - camera.z, pose, collector);
+        } finally {
+            ghost = null;
+        }
+    }
+
+    public static int ghostColor() {
+        return ghostColor;
+    }
+
+    public static boolean isGhost(Object state) {
+        return state != null && state == ghost;
+    }
+
+    public static boolean isFlatGhost() {
+        return flatGhost;
+    }
+
+    public static RenderType flatGhostDepthType(Identifier texture) {
+        return FLAT_GHOST_DEPTH_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_flat_ghost_depth",
+                RenderSetup.builder(FLAT_GHOST_DEPTH).withTexture("Sampler0", id).useLightmap().useOverlay().createRenderSetup()));
+    }
+
+    public static RenderType ghostType(Identifier texture) {
+        if (flatGhost) {
+            return FLAT_GHOST_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_flat_ghost",
+                    RenderSetup.builder(FLAT_GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
+        }
+        return GHOST_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_combat_lag_ghost",
+                RenderSetup.builder(GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
     }
 
     public static void drawBox(AABB box, int fill, PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {

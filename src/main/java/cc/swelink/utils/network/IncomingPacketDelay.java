@@ -1,10 +1,20 @@
 package cc.swelink.utils.network;
 
+import cc.swelink.mixin.LivingEntityFlagsAccessor;
+import cc.swelink.mixin.PlayerAbsorptionAccessor;
 import cc.swelink.utils.time.GameTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class IncomingPacketDelay {
     private final TimedPacketQueue<Packet<ClientPacketListener>> packets = new TimedPacketQueue<>(16384);
@@ -67,6 +77,26 @@ public final class IncomingPacketDelay {
     @SuppressWarnings("unchecked")
     public boolean offer(Packet<?> packet) {
         return packets.offer((Packet<ClientPacketListener>) packet, GameTime.nanos());
+    }
+
+    @SuppressWarnings("unchecked")
+    public Packet<?> passThrough(Packet<?> packet) {
+        if (packet instanceof ClientboundSetHealthPacket || CombatLagPackets.feedback(level, packet)) {
+            deliver((Packet<ClientPacketListener>) packet);
+            return null;
+        }
+        if (!(packet instanceof ClientboundSetEntityDataPacket data) || data.packedItems() == null
+                || !(level.getEntity(data.id()) instanceof LivingEntity entity)) return packet;
+        int healthId = LivingEntityFlagsAccessor.paradox$health().id();
+        int absorptionId = entity instanceof Player ? PlayerAbsorptionAccessor.paradox$absorption().id() : -1;
+        List<SynchedEntityData.DataValue<?>> vitals = new ArrayList<>();
+        List<SynchedEntityData.DataValue<?>> rest = new ArrayList<>();
+        for (var value : data.packedItems()) {
+            (value.id() == healthId || value.id() == absorptionId ? vitals : rest).add(value);
+        }
+        if (vitals.isEmpty()) return packet;
+        deliver((Packet<ClientPacketListener>) (Packet<?>) new ClientboundSetEntityDataPacket(data.id(), vitals));
+        return rest.isEmpty() ? null : new ClientboundSetEntityDataPacket(data.id(), rest);
     }
 
     public void disconnect() {

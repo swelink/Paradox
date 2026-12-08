@@ -14,20 +14,14 @@ import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.network.CombatLagPackets;
 import cc.swelink.utils.network.IncomingPacketDelay;
+import cc.swelink.utils.network.ServerEntityTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
-import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
-import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
-import net.minecraft.network.protocol.game.VecDeltaCodec;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -42,8 +36,9 @@ public final class KnockbackDelayModule extends Module {
     private final MillisecondsSetting maxDelay = addSetting(new MillisecondsSetting("Max delay", 400, 0, 10000));
     private final MillisecondsSetting releaseTime = addSetting(new MillisecondsSetting("Release time", 300, 0, 2000));
     private final MillisecondsSetting cooldown = addSetting(new MillisecondsSetting("Cooldown", 500, 0, 5000));
-    private final BooleanSetting showBox = addSetting(new BooleanSetting("Show box", true));
-    private final Map<Integer, VecDeltaCodec> serverPositions = new HashMap<>();
+    private final BooleanSetting showGhost = addSetting(new BooleanSetting("Show ghost", true));
+    private final ServerEntityTracker tracker = new ServerEntityTracker(entity -> entity instanceof Player player
+            && player != Minecraft.getInstance().player);
     private final IncomingPacketDelay packets = new IncomingPacketDelay(this::reset,
             () -> resumeAt = GameTime.nanos() + cooldown.get() * 1_000_000L);
     private long attack;
@@ -54,32 +49,6 @@ public final class KnockbackDelayModule extends Module {
     public KnockbackDelayModule() {
         super("KBDelay", "Delays knockback", Category.COMBAT);
         range.visibleWhen(() -> mode.get().equals("Range"));
-    }
-
-    public void beforeTick(Minecraft client) {
-        if (!packets.synchronize(client)) return;
-        if (packets.isEmpty()) {
-            releaseStart = 0;
-            return;
-        }
-        long now = GameTime.nanos();
-        if (!isEnabled() || client.player.isDeadOrDying()) {
-            flush();
-            return;
-        }
-        if (releaseStart == 0 && packets.age(now) < delay) return;
-        long spread = releaseTime.get() * 1_000_000L;
-        if (releaseStart == 0) releaseStart = now;
-        long elapsed = now - releaseStart;
-        if (elapsed >= spread) {
-            flush();
-            return;
-        }
-        packets.release(delay - delay * elapsed / spread);
-        if (packets.isEmpty()) {
-            releaseStart = 0;
-            resumeAt = GameTime.nanos() + cooldown.get() * 1_000_000L;
-        }
     }
 
     public boolean incoming(ClientPacketListener source, Packet<?> packet) {
@@ -94,8 +63,10 @@ public final class KnockbackDelayModule extends Module {
             return false;
         }
         if (packet instanceof ClientboundSystemChatPacket || packet instanceof ClientboundDisguisedChatPacket) return false;
+        if (packets.isEmpty() && (!isEnabled() || !triggered(client) || !canStart(client))) return false;
+        var held = packets.passThrough(packet);
+        if (held == null) return true;
         if (packets.isEmpty()) {
-            if (!isEnabled() || !triggered(client) || !canStart(client)) return false;
             Paradox.MODULES.get(BacktrackModule.class).flushAll();
             int minimum = Math.min(minDelay.get(), maxDelay.get());
             int maximum = Math.max(minDelay.get(), maxDelay.get());
@@ -103,56 +74,30 @@ public final class KnockbackDelayModule extends Module {
             delay = ThreadLocalRandom.current().nextInt(minimum, maximum + 1) * 1_000_000L;
             if (delay == 0) return false;
         }
-        if (!packets.offer(packet)) {
+        if (!packets.offer(held)) {
             flush();
             return false;
         }
-        track(packet);
+        tracker.track(packets.level(), held);
         return true;
     }
 
-    public Map<Integer, AABB> serverBoxes(Minecraft client) {
-        var boxes = new HashMap<Integer, AABB>();
-        if (!isEnabled() || !showBox.get() || packets.isEmpty() || !packets.matches(client)) return boxes;
-        for (var entry : serverPositions.entrySet()) {
-            if (client.level.getEntity(entry.getKey()) instanceof Player player && player != client.player
+    public Map<Player, ServerEntityTracker.Tracked> ghosts(Minecraft client) {
+        var ghosts = new HashMap<Player, ServerEntityTracker.Tracked>();
+        if (!isEnabled() || !showGhost.get() || packets.isEmpty() || !packets.matches(client)) return ghosts;
+        tracker.forEach((id, tracked) -> {
+            if (client.level.getEntity(id) instanceof Player player && player != client.player
                     && player.isAlive() && !player.isRemoved()) {
-                boxes.put(player.getId(), player.getBoundingBox().move(entry.getValue().getBase().subtract(player.position())));
+                ghosts.put(player, tracked);
             }
-        }
-        return boxes;
+        });
+        return ghosts;
     }
 
     public Vec3 serverPosition(int entityId) {
         if (packets.isEmpty()) return null;
-        var codec = serverPositions.get(entityId);
-        return codec == null ? null : codec.getBase();
-    }
-
-    private void track(Packet<?> packet) {
-        if (packet instanceof ClientboundMoveEntityPacket move && move.hasPosition()) {
-            var codec = codec(move.getEntity(packets.level()));
-            if (codec != null) codec.setBase(move.getPositionDelta().decode(codec).endPosition());
-        } else if (packet instanceof ClientboundEntityPositionSyncPacket position) {
-            var codec = codec(packets.level().getEntity(position.id()));
-            if (codec != null) codec.setBase(position.position().endPosition());
-        } else if (packet instanceof ClientboundTeleportEntityPacket teleport) {
-            var entity = packets.level().getEntity(teleport.id());
-            var codec = codec(entity);
-            if (codec != null) {
-                var current = new PositionMoveRotation(codec.getBase(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot());
-                codec.setBase(PositionMoveRotation.calculateAbsolute(current, teleport.change(), teleport.relatives()).position());
-            }
-        }
-    }
-
-    private VecDeltaCodec codec(Entity entity) {
-        if (!(entity instanceof Player player) || player == Minecraft.getInstance().player) return null;
-        return serverPositions.computeIfAbsent(player.getId(), ignored -> {
-            var codec = new VecDeltaCodec();
-            codec.setBase(player.getPositionCodec().getBase());
-            return codec;
-        });
+        var tracked = tracker.get(entityId);
+        return tracked == null ? null : tracked.position();
     }
 
     private boolean triggered(Minecraft client) {
@@ -201,13 +146,13 @@ public final class KnockbackDelayModule extends Module {
     }
 
     private void reset() {
-        serverPositions.clear();
+        tracker.clear();
         attack = 0;
     }
 
     private void flush() {
         releaseStart = 0;
-        serverPositions.clear();
+        tracker.clear();
         packets.flush();
     }
 
@@ -223,7 +168,31 @@ public final class KnockbackDelayModule extends Module {
 
     @EventHandler(priority = 40)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        if (!packets.synchronize(client)) return;
+        tracker.tick();
+        if (packets.isEmpty()) {
+            releaseStart = 0;
+            return;
+        }
+        long now = GameTime.nanos();
+        if (!isEnabled() || client.player.isDeadOrDying()) {
+            flush();
+            return;
+        }
+        if (releaseStart == 0 && packets.age(now) < delay) return;
+        long spread = releaseTime.get() * 1_000_000L;
+        if (releaseStart == 0) releaseStart = now;
+        long elapsed = now - releaseStart;
+        if (elapsed >= spread) {
+            flush();
+            return;
+        }
+        packets.release(delay - delay * elapsed / spread);
+        if (packets.isEmpty()) {
+            releaseStart = 0;
+            resumeAt = GameTime.nanos() + cooldown.get() * 1_000_000L;
+        }
     }
 
     @EventHandler(priority = 60)

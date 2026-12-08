@@ -21,9 +21,12 @@ import io.netty.channel.ChannelFutureListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
@@ -38,7 +41,6 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.AABB;
 
 import java.nio.channels.ClosedChannelException;
 import java.util.Comparator;
@@ -50,15 +52,17 @@ public final class FakeLagModule extends Module {
     private final MillisecondsSetting maxDelay = addSetting(new MillisecondsSetting("Max delay", 350, 0, 1000));
     private final MillisecondsSetting recoil = addSetting(new MillisecondsSetting("Cooldown", 150, 0, 1000));
     private final IntSetting range = addSetting(new IntSetting("Range", 6, 1, 10));
-    private final BooleanSetting showBox = addSetting(new BooleanSetting("Show box", true));
-    private final BooleanSetting flushOnSwing = addSetting(new BooleanSetting("Flush on swing", false));
+    private final BooleanSetting showGhost = addSetting(new BooleanSetting("Show ghost", true));
     private final TimedPacketQueue<Outgoing> packets = new TimedPacketQueue<>(2048);
     private ClientPacketListener listener;
     private ClientLevel level;
     private Vec3 serverPosition;
+    private Frame serverFrame;
+    private Frame previousServerFrame;
     private Vec3 previousServerPosition;
     private long resumeAt;
-    private long pulseDelay;
+    private long delay;
+    private long tick;
     private boolean releasing;
 
     public FakeLagModule() {
@@ -66,21 +70,18 @@ public final class FakeLagModule extends Module {
         range.visibleWhen(() -> mode.get().equals("Dynamic"));
     }
 
-    public void beforeTick(Minecraft client) {
-        if (!synchronize(client)) return;
-        previousServerPosition = serverPosition;
-        long now = GameTime.nanos();
-        if (!packets.isEmpty() && (!canQueue(client, now) || packets.age(now) >= pulseDelay)) flush(true);
-    }
-
-    public AABB serverBox(Minecraft client) {
-        if (!isEnabled() || !showBox.get() || serverPosition == null
+    public Vec3 ghostPosition(Minecraft client) {
+        if (!isEnabled() || !showGhost.get() || serverPosition == null
                 || client.player == null || !client.player.isAlive() || client.level != level
                 || client.getConnection() != listener || client.options.getCameraType().isFirstPerson()) return null;
         if (mode.get().equals("Dynamic") && enemyInRange(client, client.player) == null) return null;
         Vec3 previous = previousServerPosition == null ? serverPosition : previousServerPosition;
-        Vec3 shown = previous.lerp(serverPosition, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-        return client.player.getBoundingBox().move(shown.subtract(client.player.position()));
+        return previous.lerp(serverPosition, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+    }
+
+    public EntityRenderState ghostState(float partialTick) {
+        if (serverFrame == null) return null;
+        return serverFrame.blend(previousServerFrame == null ? serverFrame : previousServerFrame, partialTick);
     }
 
     public boolean outgoing(Connection connection, Packet<?> packet, ChannelFutureListener callback, boolean flush) {
@@ -91,7 +92,7 @@ public final class FakeLagModule extends Module {
                 || packet instanceof ServerboundChatCommandPacket) return false;
         if (packet.isTerminal() || packet instanceof ServerboundResourcePackPacket
                 || packet instanceof ServerboundAttackPacket || packet instanceof ServerboundInteractPacket
-                || packet instanceof ServerboundPunchPacket && flushOnSwing.get() || packet instanceof ServerboundSpectatorActionPacket
+                || packet instanceof ServerboundPunchPacket || packet instanceof ServerboundSpectatorActionPacket
                 || packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket
                 || packet instanceof ServerboundUseItemPacket || packet instanceof ServerboundSignUpdatePacket) {
             flush(true);
@@ -100,30 +101,36 @@ public final class FakeLagModule extends Module {
         long now = GameTime.nanos();
         Vec3 position = packet instanceof ServerboundMovePlayerPacket move && move.hasPosition()
                 ? new Vec3(move.getX(client.player.getX()), move.getY(client.player.getY()), move.getZ(client.player.getZ())) : null;
+        Frame frame = packet instanceof ServerboundMovePlayerPacket && isEnabled() && showGhost.get()
+                ? Frame.of(client.getEntityRenderDispatcher().extractEntity(client.player, 1)) : null;
         if (!canQueue(client, now)) {
             flush(!packets.isEmpty());
-            if (position != null) serverPosition = position;
+            sent(position, frame);
             return false;
         }
-        if (packets.isEmpty()) pulseDelay = nextPulse();
-        if (!packets.isEmpty() && packets.age(now) >= pulseDelay && mode.get().equals("Constant")
-                && recoil.get() == 0) {
+        if (packets.isEmpty()) delay = nextDelay();
+        if (!packets.isEmpty() && packets.age(tick) >= delay && mode.get().equals("Constant") && recoil.get() == 0) {
             flush(true);
-            pulseDelay = nextPulse();
+            delay = nextDelay();
         }
-        if (pulseDelay == 0 || !packets.isEmpty() && packets.age(now) >= pulseDelay
-                || !packets.offer(new Outgoing(packet, callback, flush, position), now)) {
+        if (delay == 0 || !packets.isEmpty() && packets.age(tick) >= delay || !packets.offer(new Outgoing(packet, callback, flush, position, frame), tick)) {
             flush(true);
-            if (position != null) serverPosition = position;
+            sent(position, frame);
             return false;
         }
         return true;
     }
 
-    private long nextPulse() {
+    private void sent(Vec3 position, Frame frame) {
+        if (position != null) serverPosition = position;
+        if (frame != null) serverFrame = frame;
+    }
+
+    private long nextDelay() {
         int minimum = Math.min(minDelay.get(), maxDelay.get());
         int maximum = Math.max(minDelay.get(), maxDelay.get());
-        return ThreadLocalRandom.current().nextInt(minimum, maximum + 1) * 1_000_000L;
+        int milliseconds = ThreadLocalRandom.current().nextInt(minimum, maximum + 1);
+        return milliseconds == 0 ? 0 : Math.max(1, Math.round(milliseconds / 50f));
     }
 
     public void beforeAction() {
@@ -140,10 +147,14 @@ public final class FakeLagModule extends Module {
         if (CombatLagPackets.changesWorld(packet)) {
             flush(false);
             serverPosition = null;
+            serverFrame = null;
+            previousServerFrame = null;
             resumeAt = GameTime.nanos() + 500_000_000L;
         } else if (CombatLagPackets.correctsPlayer(packet) || CombatLagPackets.hurtsPlayer(client, packet)) {
             flush(true);
             serverPosition = null;
+            serverFrame = null;
+            previousServerFrame = null;
         }
     }
 
@@ -154,6 +165,8 @@ public final class FakeLagModule extends Module {
             listener = client.getConnection();
             level = client.level;
             serverPosition = client.player == null ? null : client.player.position();
+            serverFrame = null;
+            previousServerFrame = null;
             resumeAt = GameTime.nanos() + 500_000_000L;
         }
         if (listener == null || !listener.getConnection().isConnected()) {
@@ -176,7 +189,6 @@ public final class FakeLagModule extends Module {
         if (mode.get().equals("Constant")) return true;
         Player enemy = enemyInRange(client, player);
         if (enemy == null) return false;
-        if (packets.isEmpty()) return true;
         var currentBox = player.getBoundingBox();
         var serverBox = currentBox.move(serverPosition.subtract(player.position()));
         var enemyBox = enemy.getBoundingBox();
@@ -191,8 +203,7 @@ public final class FakeLagModule extends Module {
     }
 
     private void flush(boolean cooldown) {
-        var client = Minecraft.getInstance();
-        if (listener == null || client.getConnection() != listener || !listener.getConnection().isConnected()) {
+        if (!connected()) {
             discard();
             return;
         }
@@ -202,13 +213,17 @@ public final class FakeLagModule extends Module {
             var connection = listener.getConnection();
             packets.drain(outgoing -> {
                 ((ConnectionLagAccess) connection).paradox$sendQueuedPacket(outgoing.packet, outgoing.callback, outgoing.flush);
-                if (outgoing.position != null) serverPosition = outgoing.position;
+                sent(outgoing.position, outgoing.frame);
             });
             if (queued) connection.flushChannel();
         } finally {
             releasing = false;
         }
         if (cooldown && isEnabled()) resumeAt = GameTime.nanos() + recoil.get() * 1_000_000L;
+    }
+
+    private boolean connected() {
+        return listener != null && Minecraft.getInstance().getConnection() == listener && listener.getConnection().isConnected();
     }
 
     private void discard() {
@@ -219,6 +234,8 @@ public final class FakeLagModule extends Module {
             }
         });
         serverPosition = null;
+        serverFrame = null;
+        previousServerFrame = null;
     }
 
     @Override
@@ -226,7 +243,25 @@ public final class FakeLagModule extends Module {
         flush(false);
     }
 
-    private record Outgoing(Packet<?> packet, ChannelFutureListener callback, boolean flush, Vec3 position) {
+    private record Outgoing(Packet<?> packet, ChannelFutureListener callback, boolean flush, Vec3 position, Frame frame) {
+    }
+
+    private record Frame(EntityRenderState state, float body, float head, float pitch, float walk, float walkSpeed) {
+        static Frame of(EntityRenderState state) {
+            if (!(state instanceof LivingEntityRenderState living)) return new Frame(state, 0, 0, 0, 0, 0);
+            return new Frame(state, living.bodyRot, living.yRot, living.xRot, living.walkAnimationPos, living.walkAnimationSpeed);
+        }
+
+        EntityRenderState blend(Frame previous, float partialTick) {
+            if (state instanceof LivingEntityRenderState living) {
+                living.bodyRot = Mth.rotLerp(partialTick, previous.body, body);
+                living.yRot = Mth.lerp(partialTick, previous.head, head);
+                living.xRot = Mth.lerp(partialTick, previous.pitch, pitch);
+                living.walkAnimationPos = Mth.lerp(partialTick, previous.walk, walk);
+                living.walkAnimationSpeed = Mth.lerp(partialTick, previous.walkSpeed, walkSpeed);
+            }
+            return state;
+        }
     }
 
     @Override
@@ -236,7 +271,13 @@ public final class FakeLagModule extends Module {
 
     @EventHandler(priority = 30)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        if (!synchronize(client)) return;
+        tick++;
+        previousServerPosition = serverPosition;
+        previousServerFrame = serverFrame;
+        long now = GameTime.nanos();
+        if (!packets.isEmpty() && (!canQueue(client, now) || packets.age(tick) >= delay)) flush(true);
     }
 
     @EventHandler(priority = 10)

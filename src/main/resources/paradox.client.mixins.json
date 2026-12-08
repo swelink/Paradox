@@ -111,7 +111,8 @@
     "ConnectionFakePlayerMixin",
     "MoveEntityPacketAccessor",
     "AvatarRendererCapeMixin",
-    "CapeLayerGlowMixin"
+    "CapeLayerGlowMixin",
+    "LivingEntityRendererGhostMixin"
   ],
   "injectors": {
     "defaultRequire": 1

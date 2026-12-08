@@ -57,3 +57,7 @@ of Mojang's code is shipped with the client.
 ## Contributing
 
 Contributions are welcome. Feel free to fork the repository, make your changes and open a pull request.
+
+## Credits
+
+Credits to Claude for contributing everything!1!11!!!

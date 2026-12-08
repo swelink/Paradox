@@ -27,7 +27,8 @@ public final class AmbienceModule extends Module {
     });
     private final PercentSetting thickness = addSetting(new PercentSetting("Thickness", 75));
     private final PercentSetting opacity = addSetting(new PercentSetting("Opacity", 85));
-    private final PercentSetting blur = addSetting(new PercentSetting("Blur", 60));
+    private final BooleanSetting blur = addSetting(new BooleanSetting("Blur", true));
+    private final PercentSetting blurStrength = addSetting(new PercentSetting("Blur strength", 60));
     private final PercentSetting clouds = addSetting(new PercentSetting("Clouds", 60));
     private final BooleanSetting night = addSetting(new BooleanSetting("Darken At Night", true));
     private final Matrix4f inverse = new Matrix4f();
@@ -38,6 +39,7 @@ public final class AmbienceModule extends Module {
 
     public AmbienceModule() {
         super("Ambience", "Accent colored fog", Category.RENDER);
+        blurStrength.visibleWhen(blur::get);
     }
 
     public boolean rendering() {
@@ -62,7 +64,7 @@ public final class AmbienceModule extends Module {
         float time = (float) (((now - epoch) * 1.0e-9) % 3600);
         float zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0;
         PostEffectUtils.writeUniform(chain, "ParadoxAmbienceInverse", inverseData);
-        PostEffectUtils.writeUniform(chain, "ParadoxAmbienceConfig", start, end, MAX_BLUR * blur.get() / 100f, zeroToOne,
+        PostEffectUtils.writeUniform(chain, "ParadoxAmbienceConfig", start, end, blur.get() ? MAX_BLUR * blurStrength.get() / 100f : 0, zeroToOne,
                 strength * opacity.get() / 100f, clouds.get() / 100f, time, translucent ? 1 : 0);
         PostEffectUtils.writeUniform(chain, "ParadoxAmbienceTint",
                 pastel(ARGB.redFloat(accent)) * brightness, pastel(ARGB.greenFloat(accent)) * brightness,

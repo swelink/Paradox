@@ -20,9 +20,15 @@ float farness(float distance) {
     return smoothstep(Config.x * 0.35, Config.y, distance);
 }
 void main() {
+    if (Config.z < 0.5) {
+        fragColor = vec4(0.0);
+        return;
+    }
     vec2 texel = 1.0 / vec2(textureSize(InSampler, 0));
-    int taps = clamp(int(ceil(Config.z)), 1, MAX_TAPS);
-    vec2 step = Direction.xy * texel * (Config.z / float(taps));
+    vec2 screenTexel = 1.0 / vec2(textureSize(DepthSampler, 0));
+    float outputScale = (gl_FragCoord.x / texCoord.x) * screenTexel.x;
+    int taps = clamp(int(ceil(Config.z * outputScale)), 1, MAX_TAPS);
+    vec2 step = Direction.xy * screenTexel * (Config.z / float(taps));
     bool first = Direction.x > 0.5;
     vec3 sum = vec3(0.0);
     float amount = 0.0;

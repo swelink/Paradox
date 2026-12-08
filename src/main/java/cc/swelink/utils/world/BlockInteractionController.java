@@ -135,6 +135,14 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         return true;
     }
 
+    protected int aimGraceTicks() {
+        return AIM_GRACE_TICKS;
+    }
+
+    protected Rotation adjustAim(Minecraft client, T target, Rotation aim) {
+        return aim;
+    }
+
     protected InteractionResult interact(Minecraft client, T target, InteractionHand hand,
                                          BlockHitResult hit, Rotation rotation) {
         return client.gameMode.useItemOn(client.player, hand, hit);
@@ -224,7 +232,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         if (target != null && validTarget(client, target)) {
             rotate(client);
         } else if (keepAimingBetweenInteractions() && holdLastAim() && lastAim != null
-                && ticks - lastAimTick <= AIM_GRACE_TICKS) {
+                && ticks - lastAimTick <= aimGraceTicks()) {
             rotations.request(client, lastAim, rotationPriority());
         }
     }
@@ -327,7 +335,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
     private void rotate(Minecraft client) {
         var camera = new Rotation(client.player.getYRot(), client.player.getXRot());
         if (keepAimingBetweenInteractions() || !useCamera() || !matches(target, traceTarget(client, target, camera))) {
-            lastAim = aimAt(client, target);
+            lastAim = adjustAim(client, target, aimAt(client, target));
             lastAimTick = ticks;
             rotations.request(client, lastAim, rotationPriority());
         }

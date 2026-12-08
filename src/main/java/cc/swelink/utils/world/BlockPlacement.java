@@ -5,6 +5,7 @@ import cc.swelink.utils.rotation.RotationRaycast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -17,9 +18,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class BlockPlacement {
     private static final double[] FACE_POINTS = {0, 0.35, -0.35};
+    private static final double EDGE_INSET = 0.001;
 
     public record Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item)
             implements BlockInteractionController.BlockTarget {
@@ -38,11 +44,52 @@ public final class BlockPlacement {
         return null;
     }
 
+    public static int hotbarBlocks(Inventory inventory) {
+        int blocks = 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (placeable(stack)) blocks += stack.getCount();
+        }
+        return blocks;
+    }
+
     public static boolean placeable(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item)) return false;
         var block = item.getBlock();
         return !(block instanceof FallingBlock) && !(block instanceof EntityBlock)
                 && block.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    public static List<BlockPos> columns(Vec3 at, double width, int level) {
+        double half = width / 2 - EDGE_INSET;
+        var columns = new ArrayList<BlockPos>();
+        for (int x = Mth.floor(at.x - half); x <= Mth.floor(at.x + half); x++) {
+            for (int z = Mth.floor(at.z - half); z <= Mth.floor(at.z + half); z++) {
+                columns.add(new BlockPos(x, level, z));
+            }
+        }
+        return columns;
+    }
+
+    public static double horizontalDistanceSqr(BlockPos pos, Vec3 at) {
+        double dx = pos.getX() + 0.5 - at.x;
+        double dz = pos.getZ() + 0.5 - at.z;
+        return dx * dx + dz * dz;
+    }
+
+    public static boolean open(Minecraft client, BlockPos pos, Item item) {
+        var state = ((BlockItem) item).getBlock().defaultBlockState();
+        return client.level.getBlockState(pos).canBeReplaced() && client.level.isUnobstructed(state, pos, CollisionContext.empty());
+    }
+
+    public static Target findFirst(Minecraft client, List<BlockPos> positions, Item item, boolean target) {
+        var eyes = client.player.getEyePosition();
+        for (var pos : positions) {
+            if (!open(client, pos, item)) continue;
+            var found = find(client, pos, item, eyes, target);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     public static Target find(Minecraft client, BlockPos pos, Item item, Vec3 eyes, boolean target) {
@@ -51,7 +98,7 @@ public final class BlockPlacement {
             var support = pos.relative(direction);
             var state = client.level.getBlockState(support);
             if (!supports(client, support, state)) continue;
-            var center = Vec3.atCenterOf(pos).add(direction.getStepX() * 0.5, direction.getStepY() * 0.5, direction.getStepZ() * 0.5);
+            var center = faceCenter(pos, direction);
             var axis = direction.getAxis();
             for (double first : FACE_POINTS) {
                 for (double second : FACE_POINTS) {
@@ -68,6 +115,26 @@ public final class BlockPlacement {
         return null;
     }
 
+    public static Target facing(Minecraft client, BlockPos pos, Item item, Vec3 eyes) {
+        Target best = null;
+        double bestFacing = -Double.MAX_VALUE;
+        for (var direction : Direction.values()) {
+            var support = pos.relative(direction);
+            if (!supports(client, support, client.level.getBlockState(support))) continue;
+            var face = direction.getOpposite();
+            var aim = faceCenter(pos, direction);
+            double facing = eyes.subtract(aim).normalize().dot(new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()));
+            if (facing <= bestFacing) continue;
+            bestFacing = facing;
+            best = new Target(pos, new BlockHitResult(aim, face, support, false), aim, item);
+        }
+        return best;
+    }
+
+    private static Vec3 faceCenter(BlockPos pos, Direction direction) {
+        return Vec3.atCenterOf(pos).add(direction.getStepX() * 0.5, direction.getStepY() * 0.5, direction.getStepZ() * 0.5);
+    }
+
     public static BlockHitResult trace(Minecraft client, Vec3 eyes, Vec3 direction) {
         return trace(client, eyes, direction, null);
     }
@@ -82,6 +149,11 @@ public final class BlockPlacement {
         return hit != null && hit.getType() == HitResult.Type.BLOCK
                 && hit.getBlockPos().equals(target.hit().getBlockPos())
                 && hit.getDirection() == target.hit().getDirection();
+    }
+
+    public static boolean places(Target target, BlockHitResult hit) {
+        return hit != null && hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().relative(hit.getDirection()).equals(target.position());
     }
 
     private static boolean supports(Minecraft client, BlockPos pos, BlockState state) {

@@ -53,6 +53,7 @@ import cc.swelink.systems.modules.player.AutoExpModule;
 import cc.swelink.systems.modules.player.AutoPotModule;
 import cc.swelink.systems.modules.player.AutoMlgModule;
 import cc.swelink.systems.modules.player.ClutchModule;
+import cc.swelink.systems.modules.player.ScaffoldModule;
 import cc.swelink.systems.modules.player.FastPlaceModule;
 import cc.swelink.systems.modules.player.AntiResourcePackModule;
 import cc.swelink.systems.modules.player.MiddleClickFriendModule;
@@ -179,6 +180,7 @@ public class ModuleManager {
         register(new AutoPotModule());
         register(new AutoArmorModule());
         register(new ClutchModule());
+        register(new ScaffoldModule());
         register(omnisprint);
         register(new SpeedModule());
         register(new NoSlowModule());

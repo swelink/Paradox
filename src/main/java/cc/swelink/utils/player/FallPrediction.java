@@ -93,6 +93,23 @@ public final class FallPrediction {
         return position;
     }
 
+    public static Vec3 descendingTo(LocalPlayer player, double height, int maxTicks) {
+        var position = player.position();
+        var velocity = player.getDeltaMovement();
+        double gravity = player.getGravity();
+        for (int tick = 0; tick < maxTicks; tick++) {
+            var next = position.add(velocity);
+            if (velocity.y < 0 && next.y <= height) {
+                double t = (position.y - height) / (position.y - next.y);
+                return position.lerp(next, Math.clamp(t, 0, 1));
+            }
+            position = next;
+            velocity = new Vec3(velocity.x * HORIZONTAL_DRAG, (velocity.y - gravity) * VERTICAL_DRAG,
+                    velocity.z * HORIZONTAL_DRAG);
+        }
+        return null;
+    }
+
     public static boolean exceeds(Minecraft client, double fall, float maxDamage) {
         var player = client.player;
         float damage = damage(client, fall);

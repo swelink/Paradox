@@ -5,6 +5,7 @@ import cc.swelink.events.EventHandler;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.events.TickBoundaryEvent;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.HeartsSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
@@ -19,9 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,6 +35,7 @@ public final class ClutchModule extends Module {
     private static final double MIN_DROP = 0.6;
     private static final int SESSION_GAP_TICKS = 20;
     private final HeartsSetting maxDamage = addSetting(new HeartsSetting("Max damage", 0, 0, 40));
+    private final BooleanSetting keepY = addSetting(new BooleanSetting("Keep Y", false));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final BlockInteractionController<BlockPlacement.Target> interaction = new BlockInteractionController<>(
             this, this::isEnabled, this::addSetting, true) {
@@ -97,11 +97,7 @@ public final class ClutchModule extends Module {
     }
 
     private void showBlocks(int tick, Inventory inventory) {
-        int blocks = 0;
-        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
-            var stack = inventory.getItem(slot);
-            if (BlockPlacement.placeable(stack)) blocks += stack.getCount();
-        }
+        int blocks = BlockPlacement.hotbarBlocks(inventory);
         boolean continuing = tick - lastActiveTick >= 0 && tick - lastActiveTick <= SESSION_GAP_TICKS;
         startBlocks = continuing ? Math.max(startBlocks, blocks) : blocks;
         lastActiveTick = tick;
@@ -133,8 +129,14 @@ public final class ClutchModule extends Module {
         var inventory = player.getInventory();
         var item = BlockPlacement.placeableItem(inventory);
         if (item == null) return null;
-        var state = ((BlockItem) item).getBlock().defaultBlockState();
-        var eyes = player.getEyePosition();
+        if (keepY.get() && !Double.isNaN(groundY) && player.getY() >= Mth.floor(groundY)) {
+            int level = Mth.floor(groundY) - 1;
+            var landing = FallPrediction.descendingTo(player, level + 1, PREDICTED_TICKS);
+            if (landing == null) return null;
+            var columns = BlockPlacement.columns(landing, player.getBbWidth(), level);
+            columns.sort(Comparator.comparingDouble(pos -> BlockPlacement.horizontalDistanceSqr(pos, landing)));
+            return BlockPlacement.findFirst(client, columns, item, raycast.target());
+        }
         var ahead = FallPrediction.positionAfter(player, AIM_AHEAD_TICKS);
         int centerX = Mth.floor(ahead.x);
         int centerZ = Mth.floor(ahead.z);
@@ -145,20 +147,13 @@ public final class ClutchModule extends Module {
                 for (int z = centerZ - SEARCH_RADIUS; z <= centerZ + SEARCH_RADIUS; z++) {
                     var pos = new BlockPos(x, y, z);
                     if (!client.level.getBlockState(pos).canBeReplaced()) continue;
-                    double dx = x + 0.5 - ahead.x;
-                    double dz = z + 0.5 - ahead.z;
                     double dy = y - top;
-                    spots.add(new Spot(pos, dx * dx + dz * dz + dy * dy * VERTICAL_WEIGHT));
+                    spots.add(new Spot(pos, BlockPlacement.horizontalDistanceSqr(pos, ahead) + dy * dy * VERTICAL_WEIGHT));
                 }
             }
         }
         spots.sort(Comparator.comparingDouble(Spot::score));
-        for (var spot : spots) {
-            if (!client.level.isUnobstructed(state, spot.position(), CollisionContext.empty())) continue;
-            var target = BlockPlacement.find(client, spot.position(), item, eyes, only(spot.position()) != null);
-            if (target != null) return target;
-        }
-        return null;
+        return BlockPlacement.findFirst(client, spots.stream().map(Spot::position).toList(), item, raycast.target());
     }
 
     private boolean unsafe(Minecraft client) {

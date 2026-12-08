@@ -15,7 +15,6 @@ import cc.swelink.systems.modules.movement.ElytraBoostModule;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
 import cc.swelink.systems.modules.client.ClickGuiModule;
-import cc.swelink.systems.modules.render.WatermarkModule;
 import cc.swelink.systems.modules.render.DynamicIslandModule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -134,7 +133,6 @@ public final class ConfigManager {
                 boolean renamedIsland = modules.has("DynamicIslandModule");
                 boolean legacy = !modules.has("StatsModule") && !renamedIsland;
                 String key = module.getClass().getSimpleName();
-                if (module instanceof WatermarkModule) key = modules.has("StatsModule") ? "StatsModule" : "WatermarkModule";
                 if (module instanceof DynamicIslandModule) key = renamedIsland ? "DynamicIslandModule" : "WatermarkModule";
                 if (!modules.has(key) && module instanceof ElytraBoostModule && modules.has("ElytraFlyModule")) key = "ElytraFlyModule";
                 if (!modules.has(key) && module instanceof MaceAuraModule && modules.has("AutoMaceModule")) key = "AutoMaceModule";

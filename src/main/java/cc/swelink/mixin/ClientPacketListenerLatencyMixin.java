@@ -1,7 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.render.WatermarkModule;
+import cc.swelink.systems.modules.render.PingModule;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientPacketListenerLatencyMixin {
     @Inject(method = "handlePongResponse", at = @At("HEAD"))
     private void paradox$measureLatency(ClientboundPongResponsePacket packet, CallbackInfo ci) {
-        Paradox.MODULES.get(WatermarkModule.class).onLatencyPong((ClientPacketListener) (Object) this, packet.time());
+        Paradox.MODULES.get(PingModule.class).onLatencyPong((ClientPacketListener) (Object) this, packet.time());
     }
 }

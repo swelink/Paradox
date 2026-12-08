@@ -1,6 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
+import cc.swelink.systems.modules.render.PopChamsModule;
 import cc.swelink.systems.modules.render.PopEffectsModule;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.particles.ParticleOptions;
@@ -17,6 +18,8 @@ public abstract class ParticleEnginePopEffectsMixin {
             at = @At("HEAD"), cancellable = true)
     private void paradox$replaceTotemPop(Entity entity, ParticleOptions options, int lifetime, CallbackInfo ci) {
         if (options != ParticleTypes.TOTEM_OF_UNDYING) return;
+        var chams = Paradox.MODULES.get(PopChamsModule.class);
+        if (chams.isEnabled()) chams.pop(entity);
         var module = Paradox.MODULES.get(PopEffectsModule.class);
         if (!module.isEnabled()) return;
         module.pop(entity);

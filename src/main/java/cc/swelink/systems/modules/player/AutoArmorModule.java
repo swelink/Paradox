@@ -7,13 +7,13 @@ import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.player.AttributeSwap;
 import cc.swelink.utils.player.Gameplay;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -75,7 +75,7 @@ public final class AutoArmorModule extends Module {
         var player = client.player;
         var equippable = player.getMainHandItem().get(DataComponents.EQUIPPABLE);
         if (equippable == null || busy(client) || !Gameplay.focused(client)) return;
-        useHeld(client);
+        ItemUse.useHeld(client, InteractionHand.MAIN_HAND);
     }
 
     private boolean equip(Minecraft client, EquipmentSlot slot, int hotbar) {
@@ -97,16 +97,7 @@ public final class AutoArmorModule extends Module {
             }
             restoreTick = ticks + swapBackDelay.get();
         }
-        return useHeld(client);
-    }
-
-    private static boolean useHeld(Minecraft client) {
-        var player = client.player;
-        var animation = player.getMainHandItem().getInteractAnimation();
-        if (!(client.gameMode.useItem(player, InteractionHand.MAIN_HAND) instanceof InteractionResult.Success success)) return false;
-        if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) player.swing(InteractionHand.MAIN_HAND, animation, false);
-        player.itemUsed(InteractionHand.MAIN_HAND);
-        return true;
+        return ItemUse.useHeld(client, InteractionHand.MAIN_HAND);
     }
 
     private static int bestSlot(LocalPlayer player, EquipmentSlot slot) {

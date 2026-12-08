@@ -74,18 +74,6 @@ public final class VelocityModule extends Module {
         owner = null;
     }
 
-    public void beforeTick(Minecraft client) {
-        if (active == null) {
-            return;
-        }
-        if (owner != client.player) {
-            active.disable();
-            active.enable();
-            owner = client.player;
-        }
-        active.preTick(client);
-    }
-
     public Input prepareInput(Minecraft client, Input input) {
         return active == null || client.player == null ? input : active.prepareInput(client, input);
     }
@@ -104,7 +92,16 @@ public final class VelocityModule extends Module {
 
     @EventHandler(priority = 110)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        if (active == null) {
+            return;
+        }
+        if (owner != client.player) {
+            active.disable();
+            active.enable();
+            owner = client.player;
+        }
+        active.preTick(client);
     }
 
     @EventHandler(priority = 10)

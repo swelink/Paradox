@@ -11,6 +11,7 @@ import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
@@ -20,7 +21,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -71,18 +71,6 @@ public final class AutoPotModule extends Module {
         pending.clear();
     }
 
-    public void beforeTick(Minecraft client) {
-        ticks++;
-        if (client.player != null) {
-            float current = client.player.getHealth();
-            if (current > lastHealth + 1 || ticks - healedAt >= HEAL_TIMEOUT) pendingHeal = 0;
-            lastHealth = current;
-        }
-        if (hand == null) return;
-        if (!ready(client) || Paradox.ROTATIONS.hasHigherPriority(PRIORITY) || !wanted(client.player)) finish();
-        if (finishedAt >= 0 && ticks - finishedAt >= swapBackDelay.get()) release(client);
-    }
-
     @Override
     public void tick(Minecraft client) {
         if (hand == null || finishedAt >= 0 || !ready(client)) return;
@@ -128,9 +116,7 @@ public final class AutoPotModule extends Module {
             return;
         }
         var contents = stack.get(DataComponents.POTION_CONTENTS);
-        var animation = stack.getInteractAnimation();
-        var result = client.gameMode.useItem(player, hand);
-        if (!(result instanceof InteractionResult.Success success)) return;
+        if (!ItemUse.useHeld(client, hand)) return;
         thrownAt = ticks;
         if (contents != null) {
             for (MobEffectInstance effect : contents.getAllEffects()) {
@@ -141,7 +127,6 @@ public final class AutoPotModule extends Module {
                 pending.put(effect.getEffect(), ticks);
             }
         }
-        if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) player.swing(hand, animation, false);
     }
 
     private boolean needed(LocalPlayer player, ItemStack stack) {
@@ -237,6 +222,15 @@ public final class AutoPotModule extends Module {
 
     @EventHandler(priority = 70)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        ticks++;
+        if (client.player != null) {
+            float current = client.player.getHealth();
+            if (current > lastHealth + 1 || ticks - healedAt >= HEAL_TIMEOUT) pendingHeal = 0;
+            lastHealth = current;
+        }
+        if (hand == null) return;
+        if (!ready(client) || Paradox.ROTATIONS.hasHigherPriority(PRIORITY) || !wanted(client.player)) finish();
+        if (finishedAt >= 0 && ticks - finishedAt >= swapBackDelay.get()) release(client);
     }
 }

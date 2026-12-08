@@ -1,23 +1,20 @@
 package cc.swelink.systems.modules.combat;
 
 import cc.swelink.Paradox;
-import cc.swelink.events.EventHandler;
-import cc.swelink.events.PreTickEvent;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -25,12 +22,11 @@ import net.minecraft.world.phys.AABB;
 public final class PearlCatchModule extends Module {
     private static final double ABOVE = 10;
     private static final double SPREAD = 0.087;
+    private static final int TIMEOUT = 2400;
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
-    private LocalPlayer player;
-    private ClientLevel level;
     private int originalSlot = -1;
     private int selectedSlot = -1;
     private int ticks;
@@ -47,14 +43,11 @@ public final class PearlCatchModule extends Module {
 
     @Override
     protected void onEnable() {
-        var client = Minecraft.getInstance();
-        player = client.player;
-        level = client.level;
-        originalSlot = selectedSlot = -1;
+        var player = Minecraft.getInstance().player;
+        originalSlot = selectedSlot = readyAt = -1;
         ticks = switchedAt = 0;
-        readyAt = -1;
         windCharge = switchPending = finished = false;
-        if (!ready(client) || InventoryUtils.findHotbar(player.getInventory(), Items.ENDER_PEARL) < 0
+        if (!ItemUse.canUse(player) || InventoryUtils.findHotbar(player.getInventory(), Items.ENDER_PEARL) < 0
                 || InventoryUtils.findHotbar(player.getInventory(), Items.WIND_CHARGE) < 0) {
             setEnabled(false);
             return;
@@ -62,18 +55,26 @@ public final class PearlCatchModule extends Module {
         yaw = player.getYRot();
     }
 
-    public void beforeTick(Minecraft client) {
-        if (isEnabled() && !valid(client) && !waitingForScreen(client)) setEnabled(false);
+    @Override
+    protected void onDisable() {
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        boolean restore = originalSlot >= 0 && player != null && SlotSelection.owns(this, player.getInventory())
+                && player.getInventory().getSelectedSlot() == selectedSlot;
+        SlotSelection.complete(this, restore ? originalSlot : -1);
+        if (restore) SlotSelection.syncCarriedItem(client);
+        originalSlot = selectedSlot = -1;
     }
 
     @Override
     public void tick(Minecraft client) {
         if (waitingForScreen(client)) return;
-        if (!valid(client) || ++ticks > 2400) {
+        if (!valid(client) || ++ticks > TIMEOUT) {
             setEnabled(false);
             return;
         }
-        if (originalSlot >= 0) rotations.request(client, aim.trackVertical(player, player.getEyePosition(), above(), yaw,
+        var player = client.player;
+        if (originalSlot >= 0) rotations.request(client, aim.trackVertical(player, player.getEyePosition(), above(player), yaw,
                 rotations.current(client)), 10);
     }
 
@@ -84,6 +85,7 @@ public final class PearlCatchModule extends Module {
             setEnabled(false);
             return;
         }
+        var player = client.player;
         var inventory = player.getInventory();
         if (originalSlot < 0) {
             if (!SlotSelection.begin(this, inventory)) return;
@@ -101,49 +103,48 @@ public final class PearlCatchModule extends Module {
             setEnabled(false);
             return;
         }
-        var currentRotation = rotations.current(client);
-        var serverRotation = Paradox.ROTATIONS.serverRotation();
-        var packetRotation = Paradox.ROTATIONS.packetRotation();
-        if (!up(currentRotation) || serverRotation == null || !up(serverRotation)
-                || packetRotation != null && !up(packetRotation)
-                || ticks - switchedAt < switchDelay.get()) {
+        if (!aimedUp(client, player) || ticks - switchedAt < switchDelay.get()) {
             readyAt = -1;
             return;
         }
         if (readyAt < 0) readyAt = ticks;
         if (ticks - readyAt < throwDelay.get() || player.getCooldowns().isOnCooldown(player.getMainHandItem())) return;
-        var animation = player.getMainHandItem().getInteractAnimation();
-        var result = client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-        if (!(result instanceof InteractionResult.Success success)) {
+        throwHeld(client, player);
+    }
+
+    private void throwHeld(Minecraft client, LocalPlayer player) {
+        if (!ItemUse.useHeld(client, InteractionHand.MAIN_HAND)) {
             setEnabled(false);
             return;
-        }
-        if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-            player.swing(InteractionHand.MAIN_HAND, animation, false);
         }
         readyAt = -1;
         if (windCharge) {
             finished = true;
         } else {
-            windCharge = true;
-            switchPending = true;
+            windCharge = switchPending = true;
         }
     }
 
-    private AABB above() {
+    private boolean aimedUp(Minecraft client, LocalPlayer player) {
+        var server = Paradox.ROTATIONS.serverRotation();
+        var packet = Paradox.ROTATIONS.packetRotation();
+        return up(player, rotations.current(client)) && server != null && up(player, server)
+                && (packet == null || up(player, packet));
+    }
+
+    private AABB above(LocalPlayer player) {
         var eyes = player.getEyePosition();
         return new AABB(eyes.x - SPREAD, eyes.y + ABOVE, eyes.z - SPREAD, eyes.x + SPREAD, eyes.y + ABOVE, eyes.z + SPREAD);
     }
 
-    private boolean up(Rotation rotation) {
-        return RotationUtils.hits(player.getEyePosition(), rotation, above().inflate(0.01), ABOVE * 2);
+    private boolean up(LocalPlayer player, Rotation rotation) {
+        return RotationUtils.hits(player.getEyePosition(), rotation, above(player).inflate(0.01), ABOVE * 2);
     }
 
     private boolean select(Minecraft client, Item item) {
-        var inventory = player.getInventory();
+        var inventory = client.player.getInventory();
         int slot = InventoryUtils.findHotbar(inventory, item);
-        if (slot < 0) return false;
-        if (!SlotSelection.select(this, inventory, slot)) return false;
+        if (slot < 0 || !SlotSelection.select(this, inventory, slot)) return false;
         SlotSelection.syncCarriedItem(client);
         selectedSlot = slot;
         switchedAt = ticks;
@@ -151,34 +152,11 @@ public final class PearlCatchModule extends Module {
     }
 
     private boolean waitingForScreen(Minecraft client) {
-        return originalSlot < 0 && client.gui.screen() != null && ready(client);
+        return originalSlot < 0 && client.gui.screen() != null && ItemUse.canUse(client.player);
     }
 
     private boolean valid(Minecraft client) {
-        return ready(client) && Gameplay.focused(client);
+        return ItemUse.canUse(client.player) && Gameplay.focused(client);
     }
 
-    private boolean ready(Minecraft client) {
-        return player != null && client.player == player && level != null && client.level == level
-                && client.gameMode != null && player.isAlive() && !player.isSpectator()
-                && !player.isUsingItem() && !player.isHandsBusy() && !player.isPassenger()
-                && player.containerMenu == player.inventoryMenu;
-    }
-
-    @Override
-    protected void onDisable() {
-        var client = Minecraft.getInstance();
-        boolean current = player != null && client.player == player && client.level == level;
-        boolean restore = current && originalSlot >= 0 && player.getInventory().getSelectedSlot() == selectedSlot;
-        SlotSelection.complete(this, restore ? originalSlot : -1);
-        if (restore) SlotSelection.syncCarriedItem(client);
-        player = null;
-        level = null;
-        originalSlot = selectedSlot = -1;
-    }
-
-    @EventHandler(priority = 70)
-    private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
-    }
 }

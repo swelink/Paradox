@@ -30,14 +30,6 @@ public final class NoSlowModule extends Module {
         return mode.get().equals("Grim");
     }
 
-    public void beforeTick(Minecraft client) {
-        if (client.player == null) {
-            tracker.reset();
-            return;
-        }
-        tracker.tickPre();
-    }
-
     public boolean itemSlowdown(LocalPlayer player, boolean using) {
         if (!isEnabled() || !grim()) return using;
         if (player.isPassenger() || player.isFallFlying()) return using;
@@ -65,6 +57,11 @@ public final class NoSlowModule extends Module {
 
     @EventHandler(priority = 120)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        if (client.player == null) {
+            tracker.reset();
+            return;
+        }
+        tracker.tickPre();
     }
 }

@@ -11,6 +11,7 @@ import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
@@ -19,7 +20,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -57,13 +57,6 @@ public final class AutoExpModule extends Module {
         hand = null;
         originalSlot = selectedSlot = -1;
         finishedAt = -1;
-    }
-
-    public void beforeTick(Minecraft client) {
-        ticks++;
-        if (hand == null) return;
-        if (!ready(client) || Paradox.ROTATIONS.hasHigherPriority(PRIORITY) || !wanted(client.player)) finish(client);
-        if (finishedAt >= 0 && ticks - finishedAt >= swapBackDelay.get()) release(client);
     }
 
     @Override
@@ -119,11 +112,8 @@ public final class AutoExpModule extends Module {
                 || ticks - switchedAt < switchDelay.get() || ticks - thrownAt < throwDelay.get()) {
             return;
         }
-        var animation = stack.getInteractAnimation();
-        var result = client.gameMode.useItem(player, hand);
-        if (!(result instanceof InteractionResult.Success success)) return;
+        if (!ItemUse.useHeld(client, hand)) return;
         thrownAt = ticks;
-        if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) player.swing(hand, animation, false);
     }
 
     private static boolean down(LocalPlayer player, Rotation rotation) {
@@ -215,6 +205,10 @@ public final class AutoExpModule extends Module {
 
     @EventHandler(priority = 70)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        var client = event.client();
+        ticks++;
+        if (hand == null) return;
+        if (!ready(client) || Paradox.ROTATIONS.hasHigherPriority(PRIORITY) || !wanted(client.player)) finish(client);
+        if (finishedAt >= 0 && ticks - finishedAt >= swapBackDelay.get()) release(client);
     }
 }

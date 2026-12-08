@@ -20,6 +20,7 @@ import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.AttributeSwap;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.projectile.WeaponShot;
 import cc.swelink.utils.rotation.Rotation;
@@ -32,7 +33,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Input;
@@ -404,7 +404,7 @@ public final class DiveMaceModule extends Module {
     }
 
     private void useRocket(Minecraft client, InteractionHand hand) {
-        useHeld(client, hand);
+        ItemUse.useHeld(client, hand);
         rocketWait = ticks + rocketArrivalTicks(client);
     }
 
@@ -412,15 +412,6 @@ public final class DiveMaceModule extends Module {
         var info = client.getConnection().getPlayerInfo(client.player.getUUID());
         int latency = info == null ? 0 : Math.max(info.getLatency(), 0);
         return latency / MILLISECONDS_PER_TICK + ROCKET_ARRIVAL_MARGIN_TICKS;
-    }
-
-    private static boolean useHeld(Minecraft client, InteractionHand hand) {
-        var player = client.player;
-        var animation = player.getItemInHand(hand).getInteractAnimation();
-        if (!(client.gameMode.useItem(player, hand) instanceof InteractionResult.Success success)) return false;
-        if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) player.swing(hand, animation, false);
-        player.itemUsed(hand);
-        return true;
     }
 
     private static boolean busy(Minecraft client) {
@@ -473,7 +464,7 @@ public final class DiveMaceModule extends Module {
         if (!holdSlot(client)) return false;
         AttributeSwap.swap(client, slot);
         restoreTick = Math.max(restoreTick, ticks + 1);
-        return useHeld(client, InteractionHand.MAIN_HAND);
+        return ItemUse.useHeld(client, InteractionHand.MAIN_HAND);
     }
 
     private boolean clickMode() {

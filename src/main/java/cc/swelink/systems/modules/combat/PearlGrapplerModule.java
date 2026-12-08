@@ -11,6 +11,7 @@ import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.InventoryUtils;
+import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 import cc.swelink.utils.projectile.BlockCollisions;
 import cc.swelink.utils.projectile.HeldThrow;
@@ -20,7 +21,6 @@ import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.rotation.RotationUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -65,7 +65,6 @@ public final class PearlGrapplerModule extends Module {
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private LocalPlayer player;
-    private ClientLevel level;
     private int originalSlot = -1;
     private int selectedSlot = -1;
     private int ticks;
@@ -83,7 +82,6 @@ public final class PearlGrapplerModule extends Module {
     protected void onEnable() {
         var client = Minecraft.getInstance();
         player = client.player;
-        level = client.level;
         originalSlot = selectedSlot = -1;
         ticks = switchedAt = 0;
         readyAt = thrownAt = -1;
@@ -96,10 +94,6 @@ public final class PearlGrapplerModule extends Module {
         var inventory = player.getInventory();
         int slot = InventoryUtils.findHotbar(inventory, Items.ENDER_PEARL);
         if (slot < 0 || player.getCooldowns().isOnCooldown(inventory.getItem(slot))) setEnabled(false);
-    }
-
-    public void beforeTick(Minecraft client) {
-        if (isEnabled() && !valid(client)) setEnabled(false);
     }
 
     @Override
@@ -367,32 +361,25 @@ public final class PearlGrapplerModule extends Module {
     }
 
     private boolean valid(Minecraft client) {
-        return player != null && client.player == player && level != null && client.level == level
-                && client.gameMode != null && player.isAlive() && !player.isSpectator()
-                && !player.isUsingItem() && !player.isHandsBusy() && !player.isPassenger()
-                && Gameplay.focused(client)
-                && player.containerMenu == player.inventoryMenu;
+        return client.player == player && ItemUse.canUse(player) && Gameplay.focused(client);
     }
 
     @Override
     protected void onDisable() {
         var client = Minecraft.getInstance();
-        boolean current = player != null && client.player == player && client.level == level;
-        boolean restore = current && originalSlot >= 0 && SlotSelection.owns(this, player.getInventory())
+        boolean restore = player != null && client.player == player && SlotSelection.owns(this, player.getInventory())
                 && player.getInventory().getSelectedSlot() == selectedSlot;
         SlotSelection.complete(this, restore ? originalSlot : -1);
         if (restore) SlotSelection.syncCarriedItem(client);
         player = null;
-        level = null;
         originalSlot = selectedSlot = -1;
-        readyAt = thrownAt = -1;
         plan = null;
         seen.clear();
     }
 
     @EventHandler(priority = 70)
     private void onPreTick(PreTickEvent event) {
-        beforeTick(event.client());
+        if (!valid(event.client())) setEnabled(false);
     }
 
     private static final class Track {

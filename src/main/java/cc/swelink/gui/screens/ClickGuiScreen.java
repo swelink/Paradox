@@ -59,32 +59,29 @@ public class ClickGuiScreen extends Screen {
             Category.MOVEMENT, Category.CLIENT, Category.CONFIG};
 
     private static final float PANEL_WIDTH = 185;
-    private static final float PANEL_RADIUS = 18;
-    private static final float HEADER_HEIGHT = 40;
+    private static final float PANEL_RADIUS = 10;
     private static final float PANEL_GAP = 14;
     private static final float ROW_HEIGHT = 28;
+    private static final float HEADER_HEIGHT = ROW_HEIGHT;
     private static final float KEY_FONT = UiTokens.TEXT_MICRO;
     private static final float KEY_HEIGHT = 14;
     private static final float KEY_PAD = (KEY_HEIGHT - KEY_FONT * 0.727f) / 2;
     private static final int VISIBLE_MODULES = 18;
-    private static final float TITLE_FONT = UiTokens.TEXT_TITLE;
+    private static final float TITLE_FONT = ClickGuiStyle.MODULE_FONT_SIZE;
     private static final float CATEGORY_ICON = 16;
-    private static final float CATEGORY_ICON_GAP = 6;
-    private static final float HEADER_PAD = (HEADER_HEIGHT - CATEGORY_ICON) / 2;
     private static final float SCREEN_MARGIN = 8;
     private static final float BASE_SCALE = 0.8f;
     private static final float RESIZE_STEP = 0.1f;
     private static final int BACKGROUND_BLUR_DOWNSAMPLE = 4;
     private static final int BACKGROUND_BLUR_PASSES = 4;
     private static final float CORNER_SLICE = 1;
-    private static final float SEPARATOR_SLICE = 4;
     private static final float SEPARATOR_HEIGHT = 1;
     private static final float SEPARATOR_OFFSET = -SEPARATOR_HEIGHT / 2;
     private static final float POP_SPEED = 20;
     private static final float WINDOW_FAR = 0.08f;
     private static final float CLOSED = 0.03f;
 
-    private static final float EDGE = (ROW_HEIGHT - ClickGuiStyle.MODULE_FONT_SIZE * 0.73f) / 2;
+    private static final float EDGE = ClickGuiStyle.EDGE;
     private static final float KEY_GAP = 7;
     private static final float ARROW_HALF = 3.5f;
     private static final float ARROW_RISE = 1.9f;
@@ -444,12 +441,9 @@ public class ClickGuiScreen extends Screen {
             float centerY = top + HEADER_HEIGHT / 2;
             var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             String name = panel.category.title();
-            float iconX = panel.x + HEADER_PAD;
-            renderer.textures.icon(panel.category.icon(), iconX, centerY - CATEGORY_ICON / 2, CATEGORY_ICON, ClickGuiStyle.TITLE);
-            title.draw(name, iconX + CATEGORY_ICON + CATEGORY_ICON_GAP,
-                    title.topInBox(centerY, 0, TITLE_FONT), TITLE_FONT, ClickGuiStyle.TITLE);
-            drawChevron(renderer, panel.x + PANEL_WIDTH - HEADER_PAD - ARROW_HALF, centerY, ARROW_HALF, ARROW_RISE,
-                    ARROW_THICKNESS, panel.amount, ClickGuiStyle.TITLE);
+            title.draw(name, panel.x + EDGE, title.topInBox(centerY, 0, TITLE_FONT), TITLE_FONT, ClickGuiStyle.TITLE);
+            renderer.textures.icon(panel.category.icon(), panel.x + PANEL_WIDTH - EDGE - CATEGORY_ICON,
+                    centerY - CATEGORY_ICON / 2, CATEGORY_ICON, ClickGuiStyle.TITLE);
             if (body > 0.5f) {
                 try (var clip = clip(renderer, panel.x - 1, panel.y - 1, PANEL_WIDTH + 2, body + 2)) {
                     if (panel.category == Category.CONFIG) {
@@ -469,31 +463,9 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void drawSeparator(Renderer2D renderer, float x, float y, float shapeTop, float shapeHeight) {
-        int first = ThemeColors.primary();
-        int second = ThemeColors.secondary();
-        float phase = ThemeColors.wavePhase();
         float lineTop = y - SEPARATOR_HEIGHT / 2;
-        float lineBottom = lineTop + SEPARATOR_HEIGHT;
-        boolean inCorner = lineBottom > shapeTop + shapeHeight - PANEL_RADIUS;
-        float innerLeft = x + PANEL_RADIUS;
-        float innerRight = x + PANEL_WIDTH - PANEL_RADIUS;
-        for (float sliceX = x; sliceX < x + PANEL_WIDTH; ) {
-            boolean corner = inCorner && (sliceX < innerLeft || sliceX >= innerRight);
-            float step = corner ? CORNER_SLICE : SEPARATOR_SLICE;
-            float limit = !inCorner ? x + PANEL_WIDTH : sliceX < innerLeft ? innerLeft
-                    : sliceX < innerRight ? innerRight : x + PANEL_WIDTH;
-            float sliceRight = Math.min(sliceX + step, limit);
-            if (corner) {
-                int color = ThemeColors.wave(first, second, (sliceX + sliceRight) / 2, phase);
-                renderer.sdf.clippedRoundedRect(x, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS, color,
-                        sliceX, lineTop, sliceRight, lineBottom);
-            } else {
-                int left = ThemeColors.wave(first, second, sliceX, phase);
-                int right = ThemeColors.wave(first, second, sliceRight, phase);
-                renderer.gradient(sliceX, lineTop, sliceRight - sliceX, SEPARATOR_HEIGHT, left, left, right, right, false);
-            }
-            sliceX = sliceRight;
-        }
+        renderer.sdf.clippedRoundedRect(x, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS, ClickGuiStyle.TRACK,
+                x, lineTop, x + PANEL_WIDTH, lineTop + SEPARATOR_HEIGHT);
     }
 
     private void drawBody(Renderer2D renderer, Panel panel, List<Row> rows, float body, float mouseX, float mouseY) {

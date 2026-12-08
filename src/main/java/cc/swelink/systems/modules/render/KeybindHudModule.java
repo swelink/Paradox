@@ -31,14 +31,14 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
     private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     private static final float ROW_HEIGHT = UiTokens.PANEL_ROW_HEIGHT;
     private static final float PADDING = UiTokens.PANEL_PADDING;
-    private static final float ICON_SIZE = UiTokens.PANEL_ICON;
+    private static final float ICON_SIZE = UiTokens.PANEL_HEADER_ICON;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final float LIST_PADDING = PADDING - (ROW_HEIGHT - FONT_SIZE * 0.727f) / 2;
     private static final float BIND_GAP = 14;
     private static final float MAX_BIND_WIDTH = 90;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private static final float RADIUS = UiTokens.RADIUS_PANEL;
     private final HudPlacement placement = new HudPlacement(1, 0.6f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final SpringAnimation widthMotion = new SpringAnimation();
@@ -118,10 +118,9 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT, ThemeColors.hudHeader(),
                     edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {
-                renderer.textures.icon(Paradox.id("icons/hud/keybind.png"), x + PADDING,
+                title.draw("Keybinds", x + PADDING, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+                renderer.textures.icon(Paradox.id("icons/hud/keybind.png"), x + width - PADDING - ICON_SIZE,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
-                title.draw("Keybinds", x + PADDING + ICON_SIZE + ICON_GAP,
-                        title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
                 float rowY = y + HEADER_HEIGHT + listPadding;
                 for (var entry : rows) {
                     var module = entry.getKey();

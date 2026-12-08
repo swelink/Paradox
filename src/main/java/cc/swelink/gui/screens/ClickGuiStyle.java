@@ -9,6 +9,7 @@ public final class ClickGuiStyle {
     static final float MODULE_FONT_SIZE = UiTokens.TEXT_EMPHASIS;
     static final float SETTING_FONT_SIZE = UiTokens.TEXT_CAPTION;
     static final float FONT_SIZE = UiTokens.TEXT_BODY;
+    static final float EDGE = 6;
     static final float SETTINGS_SPACING = 4;
     static final float SETTING_ROW_HEIGHT = 24;
     static final float SLIDER_HEIGHT = 36;

@@ -18,7 +18,8 @@ public final class UiTokens {
 
     public static final float PANEL_PADDING = SPACE_S;
     public static final float PANEL_ICON = 18;
-    public static final float PANEL_HEADER_HEIGHT = PANEL_ICON + PANEL_PADDING * 2;
+    public static final float PANEL_HEADER_HEIGHT = 28;
+    public static final float PANEL_HEADER_ICON = 16;
     public static final float PANEL_ROW_HEIGHT = 22;
     public static final float PANEL_ICON_GAP = SPACE_S;
 

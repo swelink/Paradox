@@ -37,12 +37,13 @@ public final class EffectsModule extends Module implements PlacedHudElement {
     private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     private static final float ROW_HEIGHT = UiTokens.PANEL_ROW_HEIGHT;
     private static final float ICON_SIZE = UiTokens.PANEL_ICON;
+    private static final float HEADER_ICON = UiTokens.PANEL_HEADER_ICON;
     private static final float LIST_PADDING = PADDING - (ROW_HEIGHT - ICON_SIZE) / 2;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
     private static final float TIMER_GAP = 12;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float CORNER_RADIUS = UiTokens.RADIUS_HUD;
+    private static final float CORNER_RADIUS = UiTokens.RADIUS_PANEL;
     private static final int MUTED_TEXT = 0xFFB8B7BE;
     private final HudPlacement placement = new HudPlacement(1, 0.35f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
@@ -118,7 +119,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
                 digitWidth = Math.max(digitWidth, renderer.text.measure(Integer.toString(digit), FONT_SIZE).width());
             }
             float timerColumnWidth = digitWidth * 6 + renderer.text.measure(":", FONT_SIZE).width() * 2;
-            float targetWidth = PADDING * 2 + ICON_SIZE + ICON_GAP + title.measure("Effects", TITLE_SIZE).width();
+            float targetWidth = PADDING * 2 + HEADER_ICON + ICON_GAP + title.measure("Effects", TITLE_SIZE).width();
             for (var animation : rows) {
                 targetWidth = Math.max(targetWidth, PADDING * 2 + ICON_SIZE + ICON_GAP
                         + renderer.text.measure(animation.row.name(), FONT_SIZE).width() + TIMER_GAP + timerColumnWidth);
@@ -141,10 +142,9 @@ public final class EffectsModule extends Module implements PlacedHudElement {
             renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, CORNER_RADIUS,
                     ThemeColors.hudPanel(), HEADER_HEIGHT, ThemeColors.hudHeader(), edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {
-                renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + PADDING,
-                        y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
-                title.draw("Effects", x + PADDING + ICON_SIZE + ICON_GAP,
-                        title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+                title.draw("Effects", x + PADDING, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+                renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + width - PADDING - HEADER_ICON,
+                        y + (HEADER_HEIGHT - HEADER_ICON) / 2, HEADER_ICON, AccentWave.text());
 
                 float rowY = y + HEADER_HEIGHT + listPadding;
                 for (var animation : rows) {

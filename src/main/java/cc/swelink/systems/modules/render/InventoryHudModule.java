@@ -30,9 +30,8 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final float WIDTH = COLUMNS * SLOT + (COLUMNS - 1) * SLOT_GAP + PADDING * 2;
     private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     private static final float HEIGHT = HEADER_HEIGHT + ROWS * SLOT + (ROWS - 1) * SLOT_GAP + PADDING * 2;
-    private static final float ICON_SIZE = UiTokens.PANEL_ICON;
-    private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
-    private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private static final float ICON_SIZE = UiTokens.PANEL_HEADER_ICON;
+    private static final float RADIUS = UiTokens.RADIUS_PANEL;
     private final HudPlacement placement = new HudPlacement(1, 0.2f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final FrameClock clock = new FrameClock();
@@ -69,11 +68,10 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
                 int edges = placement.touchedEdges();
                 renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, WIDTH, HEIGHT, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT,
                         ThemeColors.hudHeader(), edges);
-                renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + PADDING,
+                renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + WIDTH - PADDING - ICON_SIZE,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
                 var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
-                title.draw("Inventory", x + PADDING + ICON_SIZE + ICON_GAP,
-                        title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
+                title.draw("Inventory", x + PADDING, title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
                 for (int i = 0; i < COLUMNS * ROWS; i++) {
                     renderer.sdf.roundedRect(slotX(x, i), slotY(y, i), SLOT, SLOT, UiTokens.RADIUS_CONTROL, ThemeColors.hudHeader());
                 }

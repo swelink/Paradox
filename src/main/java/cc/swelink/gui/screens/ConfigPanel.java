@@ -25,7 +25,7 @@ import java.util.Map;
 
 public final class ConfigPanel {
     static final float ROW_HEIGHT = 28;
-    private static final float EDGE = (ROW_HEIGHT - ClickGuiStyle.MODULE_FONT_SIZE * 0.73f) / 2;
+    private static final float EDGE = ClickGuiStyle.EDGE;
     private static final float FONT = ClickGuiStyle.MODULE_FONT_SIZE;
     private static final float ACTION_FONT = UiTokens.TEXT_CAPTION;
     private static final float ACTION_GAP = 8;

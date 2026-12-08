@@ -33,9 +33,9 @@ public final class SpeedGraphModule extends Module implements PlacedHudElement {
     private static final float GRAPH_HEIGHT = 56;
     private static final float PADDING = UiTokens.PANEL_PADDING;
     private static final float HEIGHT = HEADER_HEIGHT + GRAPH_HEIGHT;
-    private static final float ICON_SIZE = UiTokens.PANEL_ICON;
+    private static final float ICON_SIZE = UiTokens.PANEL_HEADER_ICON;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
-    private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private static final float RADIUS = UiTokens.RADIUS_PANEL;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final int SUBDIVISIONS = 4;
     private static final float LINE_WIDTH = 1.6f;
@@ -110,18 +110,17 @@ public final class SpeedGraphModule extends Module implements PlacedHudElement {
                 renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, WIDTH, HEIGHT, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT,
                         ThemeColors.hudHeader(), edges);
                 int accent = ThemeColors.primary();
-                renderer.textures.icon(Paradox.id("icons/hud/flash.png"), x + PADDING,
+                renderer.textures.icon(Paradox.id("icons/hud/flash.png"), x + WIDTH - PADDING - ICON_SIZE,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
                 var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
-                title.draw("Speed", x + PADDING + ICON_SIZE + ICON_GAP,
-                        title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
+                title.draw("Speed", x + PADDING, title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
                 long now = System.nanoTime();
                 if (now >= nextValueUpdate) {
                     valueText = String.format(Locale.ROOT, "%.2f bps", Math.max(0, displayed));
                     nextValueUpdate = now + VALUE_INTERVAL;
                 }
                 valueDigits.update(renderer, valueText, delta);
-                valueDigits.draw(renderer, x + WIDTH - PADDING - valueDigits.width(),
+                valueDigits.draw(renderer, x + WIDTH - PADDING - ICON_SIZE - ICON_GAP - valueDigits.width(),
                         y + (HEADER_HEIGHT - renderer.text.lineHeight(FONT_SIZE)) / 2, (glyphX, glyphY) -> ThemeColors.text());
                 drawGraph(renderer, x, y, x, y + HEADER_HEIGHT, WIDTH, GRAPH_HEIGHT, partial, top, accent, edges);
             }

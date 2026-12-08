@@ -2,8 +2,6 @@ package cc.swelink.systems.modules.movement.speed;
 
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.InputEvent;
-import cc.swelink.events.InteractionEvent;
-import cc.swelink.events.TargetRefreshEvent;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -65,10 +63,6 @@ public final class SpeedModule extends Module {
         return speedMode.movement(client, input.multiply(1 / length, 1, 1 / length), original);
     }
 
-    public Vec3 velocity(Vec3 movement) {
-        return grimSelected() ? grim.velocity(movement) : movement;
-    }
-
     public GrimSpeed.PushWindow grimPushWindow(Minecraft client) {
         return active(client) == grim ? grim.pushWindow(client.player) : null;
     }
@@ -81,25 +75,8 @@ public final class SpeedModule extends Module {
         return isEnabled() && selected(grim);
     }
 
-    @Override
-    public void tick(Minecraft client) {
-        if (active(client) == grim) grim.tick();
-        else grim.idle();
-    }
-
-    @Override
-    public void tickInput(Minecraft client) {
-        if (active(client) == grim) grim.tickInput(client);
-        else grim.releaseBoats(client);
-    }
-
-    @Override
-    protected void onDisable() {
-        grim.releaseBoats(Minecraft.getInstance());
-    }
-
     public boolean noPush() {
-        return grimSelected() && grim.noPush();
+        return grimSelected();
     }
 
     public void afterMove(LocalPlayer player) {
@@ -114,18 +91,6 @@ public final class SpeedModule extends Module {
         grim.teleported();
     }
 
-    public boolean usesLocalTarget() {
-        return grimSelected() && grim.usesLocalTarget();
-    }
-
-    public void beforeInteraction(Minecraft client) {
-        if (grimSelected()) grim.beforeInteraction(client);
-    }
-
-    public void refreshLocalTarget(Minecraft client) {
-        if (grimSelected()) grim.refreshLocalTarget(client);
-    }
-
     public boolean customActive(Minecraft client) {
         return active(client) == custom;
     }
@@ -133,15 +98,5 @@ public final class SpeedModule extends Module {
     @EventHandler(priority = 40)
     private void onInput(InputEvent event) {
         event.input(prepareInput(event.client(), event.input()));
-    }
-
-    @EventHandler(priority = 30)
-    private void onInteraction(InteractionEvent event) {
-        beforeInteraction(event.client());
-    }
-
-    @EventHandler(priority = 30)
-    private void onTargetRefresh(TargetRefreshEvent event) {
-        refreshLocalTarget(event.client());
     }
 }

@@ -3,7 +3,6 @@ package cc.swelink.utils.rotation;
 import cc.swelink.Paradox;
 import cc.swelink.mixin.ProjectileUtilInvoker;
 import cc.swelink.systems.modules.movement.OmnisprintModule;
-import cc.swelink.systems.modules.movement.speed.SpeedModule;
 import cc.swelink.systems.modules.player.SpinbotModule;
 import cc.swelink.utils.combat.Targets;
 
@@ -26,8 +25,7 @@ import java.util.function.Predicate;
 public final class RotationRaycast {
     public static Rotation interactionRotation(Minecraft client, float tickDelta) {
         boolean local = Paradox.MODULES.get(SpinbotModule.class).holdsLocalView() && !Paradox.ROTATIONS.hasHigherPriority(-1)
-                || Paradox.MODULES.get(OmnisprintModule.class).usesRotations(client) && !Paradox.ROTATIONS.hasHigherPriority(-2)
-                || Paradox.MODULES.get(SpeedModule.class).usesLocalTarget();
+                || Paradox.MODULES.get(OmnisprintModule.class).usesRotations(client) && !Paradox.ROTATIONS.hasHigherPriority(-2);
         var rotation = local ? null : Paradox.ROTATIONS.packetRotation();
         return rotation != null ? rotation
                 : new Rotation(client.player.getViewYRot(tickDelta), client.player.getViewXRot(tickDelta));

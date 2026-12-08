@@ -21,7 +21,7 @@ public abstract class LivingEntitySpeedMixin {
         var client = Minecraft.getInstance();
         Vec3 adjusted = entity == client.player
                 ? Paradox.MODULES.get(SpeedModule.class).movement(client, input, movement) : movement;
-        if (adjusted != movement) entity.setDeltaMovement(Paradox.MODULES.get(SpeedModule.class).velocity(adjusted));
+        if (adjusted != movement) entity.setDeltaMovement(adjusted);
         original.call(entity, type, adjusted);
     }
 }

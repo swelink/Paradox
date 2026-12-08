@@ -9,9 +9,7 @@ layout(location=0) out vec4 fragColor;
 #include <paradox:control_shapes.glsl>
 void main() {
     vec2 uv = clamp(localPosition / size, 0.0, 1.0);
-    float sd = controlDistance(localPosition, size, radius);
-    float aa = max(fwidth(sd), 0.0001);
-    float coverage = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, sd);
+    float coverage = controlCoverage(localPosition, size, radius);
     fragColor = vec4(controlHue(uv.x), coverage * vertexColor.a) * ColorModulator;
     if (fragColor.a < 0.001) discard;
 }

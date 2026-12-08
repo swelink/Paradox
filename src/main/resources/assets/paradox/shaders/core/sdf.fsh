@@ -80,41 +80,42 @@ float dockedDistance(vec2 p, vec2 extent, float radius, int edges, float overhan
             fillet(p, extent, vec2(-1.0, 1.0), radius, false, overhang)));
     return distance;
 }
+float shapeDistance(vec2 p, int kind) {
+    int type = kind & 15;
+    if (type == 7) return dockedDistance(p, size, params.x, kind >> 4, 0.0);
+    if (type == 6) {
+        float docked = dockedDistance(p, size, params.x, kind >> 4, params.x * 2.0 + 2.0);
+        return max(-docked, docked - params.y);
+    }
+    vec2 q = abs(p - size * 0.5) - (size * 0.5 - params.x);
+    float distance = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - params.x;
+    if (kind == 4) return -distance;
+    if (kind == 1) return max(distance, -distance - params.y);
+    return distance;
+}
+float coverage(vec2 p, int kind, vec2 dx, vec2 dy) {
+    float reach = max(length(dx) + length(dy), 0.0001);
+    float center = shapeDistance(p, kind);
+    if (center >= reach) return 0.0;
+    if (center <= -reach) return 1.0;
+    float soft = 0.125 * max(max(length(dx), length(dy)), 0.0001);
+    float sum = 0.0;
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            vec2 offset = (float(x) - 1.5) * 0.25 * dx + (float(y) - 1.5) * 0.25 * dy;
+            sum += smoothstep(soft, -soft, shapeDistance(p + offset, kind));
+        }
+    }
+    return sum * 0.0625;
+}
 void main() {
     int kind = int(params.w + 0.5);
-    if ((kind & 15) == 7) {
-        float docked = dockedDistance(localPosition, size, params.x, kind >> 4, 0.0);
-        float fillAa = max(fwidth(docked), 0.0001);
-        fragColor = vertexColor * ColorModulator;
-        fragColor.a *= 1.0 - smoothstep(-fillAa * 0.5, fillAa * 0.5, docked);
-        if (fragColor.a < 0.001) discard;
-        return;
-    }
-    if ((kind & 15) == 6) {
-        int edges = kind >> 4;
-        float docked = dockedDistance(localPosition, size, params.x, edges, params.x * 2.0 + 2.0);
-        float edgeAa = max(fwidth(docked), 0.0001);
-        float stroke = smoothstep(-edgeAa * 0.5, edgeAa * 0.5, docked)
-                * (1.0 - smoothstep(params.y - edgeAa * 0.5, params.y + edgeAa * 0.5, docked));
-        fragColor = vertexColor * ColorModulator;
-        fragColor.a *= stroke;
-        if (fragColor.a < 0.001) discard;
-        return;
-    }
-    vec2 q=abs(localPosition-size*0.5)-(size*0.5-params.x);
-    float distance=length(max(q,0.0))+min(max(q.x,q.y),0.0)-params.x;
-    float aa=max(fwidth(distance),0.0001);
-    bool backdropShadow = params.w == 5.0;
-    float coverage=1.0-smoothstep(-aa*0.5,aa*0.5,distance);
-    if(params.w==4.0) coverage=1.0-coverage;
-    if(params.w==1.0) coverage*=smoothstep(-params.y-aa*0.5,-params.y+aa*0.5,distance);
-    bool blurredFill = backdropShadow;
-    if (blurredFill) {
-        float sigma = max(params.z, 0.001);
-        vec2 point = localPosition - (backdropShadow ? vec2(0.0, sigma * 0.45) : vec2(0.0));
-        coverage = roundedGaussian(point, size, vec4(params.x), sigma);
-    }
-    fragColor=vertexColor*ColorModulator;
-    fragColor.a*=coverage;
-    if(fragColor.a<0.001) discard;
+    vec2 dx = dFdx(localPosition);
+    vec2 dy = dFdy(localPosition);
+    float alpha = kind == 5
+            ? roundedGaussian(localPosition - vec2(0.0, max(params.z, 0.001) * 0.45), size, vec4(params.x), max(params.z, 0.001))
+            : coverage(localPosition, kind, dx, dy);
+    fragColor = vertexColor * ColorModulator;
+    fragColor.a *= alpha;
+    if (fragColor.a < 0.001) discard;
 }

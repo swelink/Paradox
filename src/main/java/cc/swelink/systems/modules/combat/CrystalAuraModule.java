@@ -115,7 +115,7 @@ public final class CrystalAuraModule extends Module {
         protected boolean holdSelection() {
             var client = Minecraft.getInstance();
             return client.player != null && InventoryUtils.findHotbar(client.player.getInventory(), Items.END_CRYSTAL) >= 0
-                    && AnchorAuraModule.closestEnemy(client, raycast.target()) != null && !yields(client);
+                    && AnchorAuraModule.closestEnemy(client) != null && !yields(client);
         }
 
         @Override
@@ -196,7 +196,7 @@ public final class CrystalAuraModule extends Module {
 
     private Target plan(Minecraft client) {
         planDamage = 0;
-        Player enemy = AnchorAuraModule.closestEnemy(client, raycast.target());
+        Player enemy = AnchorAuraModule.closestEnemy(client);
         Breakable existing = enemy == null ? null : findCrystal(client, enemy);
         if (existing != null) {
             planDamage = AnchorDamage.crystalHealthDamage(client, enemy, existing.crystal().position());
@@ -404,7 +404,7 @@ public final class CrystalAuraModule extends Module {
 
     private Breakable breakable(Minecraft client) {
         if (!canBreak(client)) return null;
-        Player enemy = AnchorAuraModule.closestEnemy(client, raycast.target());
+        Player enemy = AnchorAuraModule.closestEnemy(client);
         Breakable crystal = enemy == null ? null : findCrystal(client, enemy);
         if (crystal != null) Paradox.TARGETS.report(enemy);
         return crystal;
@@ -495,7 +495,7 @@ public final class CrystalAuraModule extends Module {
         if (hold == null) return;
         var player = client.player;
         Vec3 eyes = player.getEyePosition();
-        if (!canBreak(client) || AnchorAuraModule.closestEnemy(client, raycast.target()) == null
+        if (!canBreak(client) || AnchorAuraModule.closestEnemy(client) == null
                 || InventoryUtils.findHotbar(player.getInventory(), Items.END_CRYSTAL) < 0
                 || eyes.distanceTo(RotationUtils.nearestPoint(eyes, hold.box())) > hold.range() || !hold.valid().getAsBoolean()) {
             hold = null;

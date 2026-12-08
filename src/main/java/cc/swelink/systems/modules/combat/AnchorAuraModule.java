@@ -132,7 +132,7 @@ public final class AnchorAuraModule extends Module {
         var player = client.player;
         detonating = null;
         planDamage = 0;
-        Player enemy = closestEnemy(client, raycast.target());
+        Player enemy = closestEnemy(client);
         if (enemy == null) return null;
         var spots = spots(enemy);
         if (client.level.environmentAttributes().getValue(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, enemy.blockPosition())) return null;
@@ -181,10 +181,10 @@ public final class AnchorAuraModule extends Module {
         return new Target(anchor, hit, hit.getLocation(), item, false, explodeSlot.get() - 1);
     }
 
-    static Player closestEnemy(Minecraft client, boolean throughWalls) {
+    static Player closestEnemy(Minecraft client) {
         double reach = client.player.blockInteractionRange() + NEXT_TO_ENEMY;
         double limit = reach * reach;
-        return TargetFinder.nearest(client, throughWalls, player -> client.player.distanceToSqr(player) <= limit,
+        return TargetFinder.nearest(client, true, player -> client.player.distanceToSqr(player) <= limit,
                 client.player::distanceToSqr);
     }
 

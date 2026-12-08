@@ -23,6 +23,7 @@ public final class GlowSettings {
 
     public void configure(PostChain chain, int tint) {
         ShaderKernels.configureBlur(chain, radius.get());
+        PostEffectUtils.writeUniform(chain, "DilateConfig", ShaderKernels.reach(radius.get()), 0, 0, 0);
         PostEffectUtils.writeUniform(chain, "GlowConfig", intensity.get() / 100f, fill.get() / 100f, outline.get(), 0);
         PostEffectUtils.writeUniform(chain, "GlowTint", ((tint >>> 16) & 255) / 255f,
                 ((tint >>> 8) & 255) / 255f, (tint & 255) / 255f, 1);

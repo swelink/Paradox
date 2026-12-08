@@ -5,6 +5,9 @@
     "vanilla_a": {},
     "vanilla_b": {},
     "glow_mask": {},
+    "glow_scale_half": {},
+    "glow_scale_h_half": {},
+    "glow_scale_v_half": {},
     "glow_h1": {},
     "glow_v1": {},
     "glow_h2": {},
@@ -116,12 +119,109 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/glow_blur",
+      "fragment_shader": "paradox:post/esp_glow_scale",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "esp_body"
+        }
+      ],
+      "output": "glow_scale_half"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/glow_dilate",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "glow_scale_half"
+        },
+        {
+          "sampler_name": "Reference",
+          "target": "esp_body"
+        }
+      ],
+      "output": "glow_scale_h_half",
+      "uniforms": {
+        "DilateDirection": [
+          {
+            "name": "Direction",
+            "type": "vec4",
+            "value": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "DilateConfig": [
+          {
+            "name": "Config",
+            "type": "vec4",
+            "value": [
+              24.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/glow_dilate",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "glow_scale_h_half"
+        },
+        {
+          "sampler_name": "Reference",
+          "target": "esp_body"
+        }
+      ],
+      "output": "glow_scale_v_half",
+      "uniforms": {
+        "DilateDirection": [
+          {
+            "name": "Direction",
+            "type": "vec4",
+            "value": [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "DilateConfig": [
+          {
+            "name": "Config",
+            "type": "vec4",
+            "value": [
+              24.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "glow_mask",
           "bilinear": true
+        },
+        {
+          "sampler_name": "Scale",
+          "target": "glow_scale_v_half"
         }
       ],
       "output": "glow_h1",
@@ -294,12 +394,16 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/glow_blur",
+      "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "glow_h1",
           "bilinear": true
+        },
+        {
+          "sampler_name": "Scale",
+          "target": "glow_scale_v_half"
         }
       ],
       "output": "glow_v1",
@@ -472,12 +576,16 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/glow_blur",
+      "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "glow_v1",
           "bilinear": true
+        },
+        {
+          "sampler_name": "Scale",
+          "target": "glow_scale_v_half"
         }
       ],
       "output": "glow_h2",
@@ -650,12 +758,16 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "paradox:post/glow_blur",
+      "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "glow_h2",
           "bilinear": true
+        },
+        {
+          "sampler_name": "Scale",
+          "target": "glow_scale_v_half"
         }
       ],
       "output": "glow_v2",

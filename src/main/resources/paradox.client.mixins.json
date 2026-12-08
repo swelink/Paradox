@@ -99,6 +99,7 @@
     "LevelExtractorEspMixin",
     "LevelRendererEspMixin",
     "PostChainAccessor",
+    "PostChainScaledTargetMixin",
     "PostPassAccessor",
     "PictureInPictureRendererAccessor",
     "GameRendererHandShadersMixin",

@@ -5,14 +5,23 @@ import cc.swelink.mixin.PostPassAccessor;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryStack;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class PostEffectUtils {
+    private static final String HALF = "_half";
+    private static final String QUARTER = "_quarter";
     private static final Map<GpuBuffer, float[]> LAST_VALUES = new WeakHashMap<>();
     private PostEffectUtils() {
+    }
+
+    public static int scaledSize(Identifier id, int size) {
+        String path = id.getPath();
+        int divisor = path.endsWith(QUARTER) ? 4 : path.endsWith(HALF) ? 2 : 1;
+        return Math.max(1, (size + divisor - 1) / divisor);
     }
 
     public static void writeUniform(PostChain chain, String name, float... values) {

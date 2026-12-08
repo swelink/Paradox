@@ -8,7 +8,7 @@ public final class ShaderKernels {
     static {
         for (int glow = 1; glow <= 10; glow++) {
             float[] samples = new float[15 * 4];
-            float sigma = 1 + glow * 0.8f;
+            float sigma = sigma(glow);
             float total = 1;
             for (int i = 1; i <= 27; i += 2) {
                 float a = i, b = i + 1;
@@ -27,6 +27,14 @@ public final class ShaderKernels {
 
     public static void configureBlur(PostChain chain, int glow) {
         PostEffectUtils.writeUniform(chain, "BlurKernel", BLUR[Math.clamp(glow, 1, 10) - 1]);
+    }
+
+    public static float reach(int glow) {
+        return (float) Math.ceil(3 * sigma(Math.clamp(glow, 1, 10)) * Math.sqrt(2));
+    }
+
+    private static float sigma(int glow) {
+        return 1 + glow * 0.8f;
     }
 
     private ShaderKernels() {

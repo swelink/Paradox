@@ -15,6 +15,7 @@ import cc.swelink.systems.modules.combat.SafeAnchorModule;
 import cc.swelink.utils.player.GrimWebs;
 import cc.swelink.utils.rotation.MoveFix;
 import cc.swelink.utils.rotation.Rotation;
+import cc.swelink.utils.rotation.RotationUtils;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -167,25 +168,26 @@ public final class NoWebModule extends Module {
         }
         if (web == null || GrimWebs.face(end.x, end.y, end.z, camYaw, camPitch, scale, reach, web) != null) return keys;
         int[] slots = walking ? slots(player, keys, f) : STRAIGHT;
+        Rotation server = Paradox.ROTATIONS.serverRotation();
+        Rotation from = server != null ? server : new Rotation(camYaw, camPitch);
         double best = Double.MAX_VALUE;
-        float bestYaw = 0;
-        float bestPitch = 0;
+        Rotation bestRotation = null;
         int bestSlot = 0;
         for (int slot : slots) {
             float yaw = walking ? desired - 45f * slot : yawTo(end, web);
             Float pitch = pitchFor(end, yaw, web, scale, reach);
             if (pitch == null) continue;
-            double cost = Math.abs(Mth.wrapDegrees(yaw - camYaw)) + Math.abs(pitch - camPitch) * 0.3;
+            Rotation snapped = RotationUtils.snapToSensitivity(new Rotation(yaw, pitch), from);
+            if (GrimWebs.face(end.x, end.y, end.z, snapped.yaw(), snapped.pitch(), scale, reach, web) == null) continue;
+            double cost = Math.abs(Mth.wrapDegrees(snapped.yaw() - camYaw)) + Math.abs(snapped.pitch() - camPitch) * 0.3;
             if (cost < best) {
                 best = cost;
-                bestYaw = yaw;
-                bestPitch = pitch;
+                bestRotation = snapped;
                 bestSlot = slot;
             }
         }
-        if (best == Double.MAX_VALUE) return keys;
-        float yaw = camYaw + Mth.wrapDegrees(bestYaw - camYaw);
-        Paradox.ROTATIONS.requestExact(new Rotation(yaw, bestPitch), PRIORITY, MoveFix.SILENT);
+        if (bestRotation == null) return keys;
+        Paradox.ROTATIONS.requestExact(bestRotation, PRIORITY, MoveFix.SILENT);
         Paradox.ROTATIONS.apply(client);
         if (walking && Math.abs(bestSlot) > 1 && f > 0) ((LocalPlayerInputAccess) player).paradox$setSprintTriggerTime(0);
         return keys;

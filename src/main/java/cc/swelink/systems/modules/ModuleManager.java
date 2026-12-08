@@ -41,6 +41,7 @@ import cc.swelink.systems.modules.combat.velocity.VelocityModule;
 import cc.swelink.systems.modules.movement.OmnisprintModule;
 import cc.swelink.systems.modules.movement.ElytraBoostModule;
 import cc.swelink.systems.modules.movement.NoSlowModule;
+import cc.swelink.systems.modules.movement.FlyModule;
 import cc.swelink.systems.modules.movement.NoWebModule;
 import cc.swelink.systems.modules.movement.speed.SpeedModule;
 import cc.swelink.systems.modules.combat.PearlCatchModule;
@@ -183,6 +184,7 @@ public class ModuleManager {
         register(new ScaffoldModule());
         register(omnisprint);
         register(new SpeedModule());
+        register(new FlyModule());
         register(new NoSlowModule());
         register(new NoWebModule());
         register(new ElytraBoostModule());

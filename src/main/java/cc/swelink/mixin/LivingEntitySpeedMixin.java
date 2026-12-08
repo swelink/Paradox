@@ -1,6 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
+import cc.swelink.systems.modules.movement.FlyModule;
 import cc.swelink.systems.modules.movement.speed.SpeedModule;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -19,6 +20,12 @@ public abstract class LivingEntitySpeedMixin {
     private void paradox$customSpeed(LivingEntity entity, MoverType type, Vec3 movement, Operation<Void> original,
                                    @Local(argsOnly = true) Vec3 input) {
         var client = Minecraft.getInstance();
+        Vec3 flown = entity == client.player ? Paradox.MODULES.get(FlyModule.class).movement(client, input, movement) : movement;
+        if (flown != movement) {
+            entity.setDeltaMovement(flown);
+            original.call(entity, type, flown);
+            return;
+        }
         Vec3 adjusted = entity == client.player
                 ? Paradox.MODULES.get(SpeedModule.class).movement(client, input, movement) : movement;
         if (adjusted != movement) entity.setDeltaMovement(adjusted);

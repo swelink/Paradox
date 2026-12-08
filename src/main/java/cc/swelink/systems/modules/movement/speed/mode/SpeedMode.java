@@ -43,7 +43,7 @@ public abstract class SpeedMode {
         return original;
     }
 
-    protected static Vec3 horizontal(Minecraft client, Vec3 direction, double amount) {
+    public static Vec3 horizontal(Minecraft client, Vec3 direction, double amount) {
         double yaw = Math.toRadians(Paradox.ROTATIONS.movementYaw(client.player.getYRot()));
         double sideways = direction.x * amount;
         double forward = direction.z * amount;

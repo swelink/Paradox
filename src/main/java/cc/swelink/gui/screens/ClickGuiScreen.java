@@ -33,7 +33,6 @@ import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
 import cc.swelink.systems.modules.combat.AutoAnchorModule;
-import cc.swelink.systems.modules.render.PostProcessingModule;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -311,7 +310,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         Panel hoveredPanel = searchVisible() && search.contains(x, y) ? null : panelAt(x, y);
-        if (!overlay && PostProcessingModule.active()) {
+        if (!overlay) {
             graphics.nextStratum();
             try (var renderer = new Renderer2D(graphics)) {
                 renderer.blur.backdrop(renderer, 0, 0, graphics.guiWidth(), graphics.guiHeight(), BACKGROUND_BLUR_DOWNSAMPLE,

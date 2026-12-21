@@ -1,6 +1,6 @@
 package cc.swelink.systems.modules.render.esp;
 
-import cc.swelink.systems.modules.render.PostProcessingModule;
+import cc.swelink.Paradox;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.OverlayRenderEvent;
@@ -56,7 +56,7 @@ public final class EspModule extends Module {
     }
 
     public boolean glowActive() {
-        return isEnabled() && active == glow && PostProcessingModule.active();
+        return isEnabled() && active == glow;
     }
 
     public int color() {

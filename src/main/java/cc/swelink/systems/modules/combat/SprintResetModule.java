@@ -9,7 +9,6 @@ import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.PercentSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
-import cc.swelink.utils.combat.Targets;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -41,7 +40,7 @@ public final class SprintResetModule extends Module {
     private void attacked(Minecraft client, int entityId) {
         LocalPlayer player = client.player;
         if (!isEnabled() || player == null || client.level == null || active(player)) return;
-        if (!(client.level.getEntity(entityId) instanceof LivingEntity target) || target.hurtTime > Math.min(hurtTime.get() + Targets.latencyTicks(client), 10)) return;
+        if (!(client.level.getEntity(entityId) instanceof LivingEntity target) || target.hurtTime > Math.min(hurtTime.get(), 10)) return;
         if (!player.isSprinting() || player.isPassenger() || player.isFallFlying()) return;
         Input keys = player.input.keyPresses;
         if (onlyForward.get() && (!keys.forward() || keys.backward() || keys.left() != keys.right())) return;

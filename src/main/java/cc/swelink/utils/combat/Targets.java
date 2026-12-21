@@ -2,7 +2,7 @@ package cc.swelink.utils.combat;
 
 import cc.swelink.Paradox;
 import cc.swelink.systems.modules.combat.AntiBotModule;
-import cc.swelink.systems.modules.player.OptimizerModule;
+import cc.swelink.utils.rotation.NearestAim;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -22,15 +22,9 @@ public final class Targets {
     }
 
     public static boolean hurtReady(Minecraft client, Player enemy) {
-        return enemy.hurtTime <= 1 + latencyTicks(client);
+        return enemy.hurtTime <= 1;
     }
 
-    public static int latencyTicks(Minecraft client) {
-        if (!Paradox.MODULES.get(OptimizerModule.class).pingCompensation()) return 0;
-        var connection = client.getConnection();
-        var info = connection == null || client.player == null ? null : connection.getPlayerInfo(client.player.getUUID());
-        return info == null ? 0 : Math.max(info.getLatency(), 0) / 50;
-    }
 
     public static boolean visible(Minecraft client, Player player, boolean throughWalls) {
         return throughWalls || client.player.hasLineOfSight(player);

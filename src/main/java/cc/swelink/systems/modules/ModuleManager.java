@@ -57,8 +57,7 @@ import cc.swelink.systems.modules.player.ScaffoldModule;
 import cc.swelink.systems.modules.player.FastPlaceModule;
 import cc.swelink.systems.modules.player.AntiResourcePackModule;
 import cc.swelink.systems.modules.player.MiddleClickFriendModule;
-import cc.swelink.systems.modules.player.OptimizerModule;
-import cc.swelink.systems.modules.player.MultiActionsModule;
+import cc.swelink.systems.modules.player.multiactions.MultiActionsModule;
 import cc.swelink.systems.modules.player.SpinbotModule;
 import cc.swelink.systems.modules.render.CapeModule;
 import cc.swelink.systems.modules.render.FogModule;
@@ -192,7 +191,6 @@ public class ModuleManager {
         register(new AutoElyModule());
         register(new NoJumpDelayModule());
         register(new FastPlaceModule());
-        register(new OptimizerModule());
         register(new AntiResourcePackModule());
         register(new FlagDetectorModule());
         register(new MultiActionsModule());

@@ -1,7 +1,6 @@
 package cc.swelink.renderer;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.render.PostProcessingModule;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -243,7 +242,6 @@ public final class BlurRenderer implements AutoCloseable {
 
     private static synchronized Request mark(GuiGraphicsExtractor graphics, int downsample, int passes) {
         closing = false;
-        if (!PostProcessingModule.active()) return DISABLED;
         GuiRenderState state = GuiGraphicsAccess.of(graphics).paradox$renderState();
         int clampedDownsample = Math.clamp(downsample, 1, 8);
         int clampedPasses = Math.clamp(passes, 0, 8);

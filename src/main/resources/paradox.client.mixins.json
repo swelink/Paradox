@@ -10,7 +10,6 @@
     "GuiGraphicsExtractorMixin",
     "ScissorStackInvoker",
     "GuiRendererMixin",
-    "SteppedInterpolationHandlerMixin",
     "MinecraftRightClickAccess",
     "MultiPlayerGameModeOptimizerMixin",
     "GuiTextRenderStateAccessor",

@@ -1,8 +1,8 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.CombatLagRenderer;
 import cc.swelink.renderer.FrameClock;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.MillisecondsSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -29,6 +29,7 @@ public final class PlaceModule extends Module {
     private static final int MAX_BOXES = 64;
     private static final float FILL_ALPHA = 0.18f;
     private final MillisecondsSetting duration = addSetting(new MillisecondsSetting("Duration", 500, 100, 2000));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final List<Placed> placed = new ArrayList<>();
     private Block pendingBlock;
     private BlockPos[] candidates;
@@ -69,7 +70,7 @@ public final class PlaceModule extends Module {
         long now = System.nanoTime();
         float lifetime = duration.get() / 1000f;
         placed.removeIf(box -> (now - box.time) * 1.0e-9f >= lifetime);
-        int accent = ThemeColors.primary();
+        int accent = colors.primary();
         for (var box : placed) {
             float age = Math.clamp((now - box.time) * 1.0e-9f / lifetime, 0, 1);
             float fade = 1 - FrameClock.smoothStep(age);

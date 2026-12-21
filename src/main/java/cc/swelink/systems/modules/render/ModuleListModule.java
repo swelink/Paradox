@@ -2,6 +2,7 @@ package cc.swelink.systems.modules.render;
 
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.Paradox;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.HudPopAnimation;
@@ -38,10 +39,10 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     private static final float ROW_HEIGHT = BOX_HEIGHT + GAP;
     private static final float PADDING = 3;
     private static final float RADIUS = 0;
-    private static final float BAR_WIDTH = 2;
+    private static final float BAR_WIDTH = 1;
     private static final float BAR_SLICE = 3;
     private static final float BORDER_WIDTH = 1;
-    private static final float SLIDE_TIME = 0.16f;
+    private static final float SLIDE_TIME = 0.1f;
     private static final float RELEASE = 0.3f;
     private static final float MAX_BRIDGE = 3;
     private static final Set<String> EMPTY_CHOICES = Set.of("off", "none", "disabled");
@@ -49,9 +50,11 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     private final BooleanSetting background = addSetting(new BooleanSetting("Background", true));
     private final BooleanSetting accentBar = addSetting(new BooleanSetting("Accent bar", true));
     private final BooleanSetting border = addSetting(new BooleanSetting("Border", false));
+    private final AccentSettings colors = new AccentSettings(this::addSetting, true);
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0, false);
     private final FrameClock clock = new FrameClock();
-    private final HudPopAnimation pop = new HudPopAnimation();
+    private final HudPopAnimation pop = new HudPopAnimation(animation);
     private static final String[] PLACEHOLDERS = {"Lorem", "Ipsum"};
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
 
@@ -94,12 +97,16 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
         }
         for (var item : entries.entrySet()) {
             float target = shown(item.getKey(), preview) ? 1 : 0;
-            item.getValue().leaving = target == 0;
-            if (dragging) item.getValue().visibility.reset(target);
-            else linear(item.getValue().visibility, target, 1 / SLIDE_TIME, delta);
+            var entry = item.getValue();
+            entry.leaving = target == 0;
+            if (dragging) entry.visibility.reset(target);
+            else if (target == 0 || entry.space() >= 1 || entry.visibility.value() > 0) {
+                linear(entry.visibility, target, 1 / SLIDE_TIME, delta);
+            }
         }
         boolean showing = preview;
-        entries.entrySet().removeIf(item -> !shown(item.getKey(), showing) && item.getValue().visibility.value() == 0);
+        entries.entrySet().removeIf(item -> !shown(item.getKey(), showing) && item.getValue().visibility.value() == 0
+                && item.getValue().space() == 0);
         if (entries.isEmpty()) {
             clear();
             return;
@@ -132,7 +139,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             Comparator<Row> order = Comparator.comparingDouble(Row::width).reversed().thenComparing(Row::name);
             rows.sort(placement.lowerHalf() ? order.reversed() : order);
             placement.updateAnchored(client, width, height, BOX_HEIGHT);
-            pop.apply(renderer, placement.x(), placement.y(), width, height);
+            pop.apply(renderer, placement.x(), placement.y(), width, height, placement.touchedEdges());
             left = placement.alignLeft();
             float originX = placement.x();
             float originY = placement.y();
@@ -205,8 +212,8 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             for (var released : releasedRows) {
                 visibleRows.add(released);
             }
-            int primary = ThemeColors.primary();
-            int secondary = ThemeColors.secondary();
+            int primary = colors.primary();
+            int secondary = colors.secondary();
             float phase = ThemeColors.wavePhase();
             float seam = 1f / Math.max(Math.abs(pose.m11()) * client.getWindow().getGuiScale(), 0.0001f);
             var drawOrder = new ArrayList<Integer>(total);

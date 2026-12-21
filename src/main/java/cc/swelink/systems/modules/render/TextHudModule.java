@@ -5,6 +5,7 @@ import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiTokens;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.StringSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -19,8 +20,9 @@ public final class TextHudModule extends Module implements PlacedHudElement {
 
     private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private final StringSetting text = addSetting(new StringSetting("Text", "Paradox", 64));
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0, 0.1f, false).withCenterSnap();
-    private final HudPopAnimation enablePop = new HudPopAnimation();
+    private final HudPopAnimation enablePop = new HudPopAnimation(animation);
 
     public TextHudModule() {
         super("TextHud", "Shows your own text", Category.RENDER);
@@ -46,7 +48,6 @@ public final class TextHudModule extends Module implements PlacedHudElement {
             float x = placement.x();
             float y = placement.y();
             enablePop.apply(renderer, x, y, textWidth, height, placement.touchedEdges());
-            renderer.opacity(enablePop.value());
             title.draw(text.get(), x, y, FONT_SIZE, ThemeColors.text());
         } finally {
             pose.popMatrix();

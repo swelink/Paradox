@@ -21,7 +21,7 @@ public final class TargetStrafeRingRenderer {
         var center = target.getPosition(state.worldPartialTicks).subtract(state.cameraRenderState.pos).add(0, 0.035, 0);
         float radius = module.orbitRadius();
         float halfWidth = Math.clamp(radius * 0.008f, 0.012f, 0.035f);
-        int primary = ThemeColors.primary();
+        int primary = module.color();
         collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), (transform, vertices) -> {
             for (int i = 0; i < SEGMENTS; i++) {
                 for (int corner = 0; corner < 4; corner++) {

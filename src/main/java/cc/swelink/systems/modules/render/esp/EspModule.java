@@ -4,8 +4,8 @@ import cc.swelink.Paradox;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.OverlayRenderEvent;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.settings.BooleanSetting;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -28,6 +28,7 @@ public final class EspModule extends Module {
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "2D", "2D", "Glow", "Box"));
     private final BooleanSetting self = addSetting(new BooleanSetting("Show self", false));
     private final BooleanSetting invisible = addSetting(new BooleanSetting("Invisible players", true));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final TwoDEsp twoDimensional = new TwoDEsp(this);
     private final GlowEsp glow = new GlowEsp(this);
     private final BoxEsp box = new BoxEsp(this);
@@ -60,7 +61,7 @@ public final class EspModule extends Module {
     }
 
     public int color() {
-        return ThemeColors.primary();
+        return colors.primary();
     }
 
     public GlowEsp glow() {

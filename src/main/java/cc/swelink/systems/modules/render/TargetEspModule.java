@@ -1,7 +1,7 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.utils.combat.Targets;
 import cc.swelink.Paradox;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.settings.BooleanSetting;
@@ -10,6 +10,7 @@ import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.SecondsSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.utils.combat.Targets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
@@ -26,6 +27,7 @@ public final class TargetEspModule extends Module {
     private final IntSetting length = addSetting(new IntSetting("Trail length", 25, 10, 40));
     private final SecondsSetting holdTime = addSetting(new SecondsSetting("Hold time", 15, 50));
     private final BooleanSetting others = addSetting(new BooleanSetting("Others", false));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final FrameClock clock = new FrameClock();
     private final SpringAnimation visibility = new SpringAnimation();
     private ClientLevel level;
@@ -36,6 +38,10 @@ public final class TargetEspModule extends Module {
     public TargetEspModule() {
         super("TargetESP", "Highlights your target", Category.RENDER);
         length.visibleWhen(() -> mode.get().equals("Ghost"));
+    }
+
+    public int color() {
+        return colors.primary();
     }
 
     public Snapshot snapshot(Minecraft client) {

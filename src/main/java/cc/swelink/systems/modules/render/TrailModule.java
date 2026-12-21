@@ -2,6 +2,7 @@ package cc.swelink.systems.modules.render;
 
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.GlowParticles;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
@@ -26,6 +27,7 @@ public final class TrailModule extends Module {
     private final IntSetting size = addSetting(new IntSetting("Size", 20, 5, 100));
     private final IntSetting gravity = addSetting(new IntSetting("Gravity", 1, 0, 30));
     private final ModeSetting effect = addSetting(new ModeSetting("Effect", "Star", GlowParticles.Shape.titles()));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final GlowParticles particles = new GlowParticles();
 
     public TrailModule() {
@@ -55,7 +57,7 @@ public final class TrailModule extends Module {
     }
 
     public void submit(PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {
-        particles.submit(pose, state, collector);
+        particles.submit(pose, state, collector, colors.primary());
     }
 
     @Override

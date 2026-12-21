@@ -299,7 +299,7 @@ public class ClickGuiScreen extends Screen {
             }
         }
         updateAnimations();
-        windowPop.update(closing ? 0 : 1, POP_SPEED, 0.85f, deltaTime);
+        windowPop.update(closing ? 0 : 1, HudPopAnimation.speed(animation()), 0.85f, deltaTime);
 
         float x = guiMouseX(mouseX);
         float y = guiMouseY(mouseY);

@@ -5,6 +5,7 @@ import cc.swelink.events.EventHandler;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.mixin.ArrowTrajectoryAccessor;
 import cc.swelink.mixin.ProjectileTrajectoryAccessor;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.settings.BooleanSetting;
@@ -49,6 +50,7 @@ public final class TrajectoryModule extends Module {
     private static final double PATH_GLIDE = 28;
     private static final int PATH_POINTS = 96;
     private final BooleanSetting predictionTag = addSetting(new BooleanSetting("Prediction nametag", true));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private List<Prediction> predictions = List.of();
     private final Map<UUID, Cached> cache = new HashMap<>();
     private final Map<UUID, Tag> tags = new HashMap<>();
@@ -102,6 +104,10 @@ public final class TrajectoryModule extends Module {
 
     private record Cached(Projectile entity, Vec3 position, Vec3 velocity, int tick, double gravity,
                           ProjectileTrajectory.Path path) {
+    }
+
+    public int color() {
+        return colors.primary();
     }
 
     public List<Prediction> update(Minecraft client, float partialTick) {

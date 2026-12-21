@@ -1,7 +1,8 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.renderer.UiTokens;
 import cc.swelink.Paradox;
+import cc.swelink.gui.screens.ClickGuiStyle;
+import cc.swelink.renderer.UiTokens;
 import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.FrameClock;
@@ -10,6 +11,7 @@ import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -40,7 +42,8 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
     private static final float BIND_GAP = 14;
     private static final float MAX_BIND_WIDTH = 90;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.6f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final SpringAnimation widthMotion = new SpringAnimation();
@@ -80,7 +83,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             animation.enabled.update(entry.getKey().isEnabled() ? 1 : 0, 20, 1, delta);
         }
         animations.entrySet().removeIf(entry -> !bound.contains(entry.getKey()) && entry.getValue().size.value() == 0);
-        float reveal = Math.clamp(visibility.update(showing ? 1 : 0, 20, 0.85f, delta), 0, 1);
+        float reveal = Math.clamp(visibility.update(showing ? 1 : 0, HudPopAnimation.speed(animation), 0.85f, delta), 0, 1);
         if (!showing && reveal <= 0.001f) {
             visibility.reset(0);
             animations.clear();
@@ -114,14 +117,13 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             placement.updateAnchored(client, width, height, HEADER_HEIGHT);
             float x = placement.x();
             float y = placement.y();
-            renderer.opacity(reveal);
-            HudPopAnimation.pop(pose, reveal, x, y, width, height, placement.touchedEdges());
             int edges = placement.touchedEdges();
-            renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT, ThemeColors.hudHeader(),
+            HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, height, edges);
+            renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT, ClickGuiStyle.bodyFill(),
                     edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {
-                title.draw("Keybinds", x + PADDING, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
-                renderer.textures.icon(Paradox.id("icons/hud/keybind.png"), x + width - PADDING - ICON_SIZE,
+                title.draw("Keybinds", x + PADDING + ICON_SIZE + ICON_GAP, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+                renderer.textures.icon(Paradox.id("icons/hud/keybind.png"), x + PADDING,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
                 float rowY = y + HEADER_HEIGHT + listPadding;
                 for (var entry : rows) {

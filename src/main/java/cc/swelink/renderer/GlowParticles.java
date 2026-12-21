@@ -87,11 +87,11 @@ public final class GlowParticles {
 
     public void spawn(ClientLevel world, Vec3 start, int amount, float speed, float size, float gravity,
                       List<Shape> shapes) {
-        spawn(world, start, amount, speed, size, gravity, shapes, () -> 0);
+        spawn(world, start, amount, speed, size, gravity, shapes, LIFETIME, () -> 0);
     }
 
     public void spawn(ClientLevel world, Vec3 start, int amount, float speed, float size, float gravity,
-                      List<Shape> shapes, IntSupplier colors) {
+                      List<Shape> shapes, float lifetime, IntSupplier colors) {
         if (shapes.isEmpty()) return;
         if (level != world) {
             particles.clear();
@@ -105,7 +105,7 @@ public final class GlowParticles {
                     Math.sin(yaw) * Math.cos(pitch));
             particles.add(new Particle(shapes.get(random.nextInt(shapes.size())), start,
                     direction.scale(speed * random.nextFloat(0.5f, 1.2f)), gravity,
-                    LIFETIME * random.nextFloat(0.75f, 1.25f), random.nextFloat((float) Math.PI * 2),
+                    lifetime * random.nextFloat(0.75f, 1.25f), random.nextFloat((float) Math.PI * 2),
                     random.nextFloat(-6, 6), size * random.nextFloat(0.7f, 1.2f) / 2, colors.getAsInt()));
         }
     }
@@ -115,7 +115,7 @@ public final class GlowParticles {
         clock.reset();
     }
 
-    public void submit(PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {
+    public void submit(PoseStack pose, LevelRenderState state, SubmitNodeCollector collector, int theme) {
         float delta = clock.nextDelta();
         if (particles.isEmpty()) {
             clock.reset();
@@ -136,7 +136,6 @@ public final class GlowParticles {
         var camera = state.cameraRenderState.pos;
         var rightVector = new Vector3f(1, 0, 0).rotate(state.cameraRenderState.orientation);
         var upVector = new Vector3f(0, 1, 0).rotate(state.cameraRenderState.orientation);
-        int theme = ThemeColors.primary();
         for (Shape shape : Shape.values()) {
             collector.submitCustomGeometry(pose, shape.renderType, (transform, vertices) -> {
                 var matrix = transform.pose();

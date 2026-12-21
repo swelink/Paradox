@@ -1,8 +1,8 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.HandShaderRenderer;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -28,6 +28,7 @@ public final class BlockHighlightModule extends Module {
 
     private final GlowSettings shader = new GlowSettings(this::addSetting, () -> true, 0);
     private final IntSetting speed = addSetting(new IntSetting("Speed", 12, 1, 30));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final HandShaderRenderer renderer = new HandShaderRenderer();
     private final FrameClock clock = new FrameClock();
     private final double[] box = new double[6];
@@ -110,7 +111,7 @@ public final class BlockHighlightModule extends Module {
     }
 
     private void configure(PostChain chain) {
-        shader.configure(chain, ThemeColors.primary());
+        shader.configure(chain, colors.primary());
     }
 
     public void close() {

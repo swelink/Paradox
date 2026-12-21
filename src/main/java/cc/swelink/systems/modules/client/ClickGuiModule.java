@@ -33,6 +33,7 @@ public class ClickGuiModule extends Module {
     private final ModeSetting font = addSetting(new ModeSetting("Font", TextRenderer.Family.INTER.title,
             Arrays.stream(TextRenderer.Family.values()).map(value -> value.title).toArray(String[]::new))
             .onChanged(choice -> TextRenderer.family(TextRenderer.Family.named(choice))));
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final ClickGuiScreen screen;
     private final ModuleManager manager;
     private boolean returning;

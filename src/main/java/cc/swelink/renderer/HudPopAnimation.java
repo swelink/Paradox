@@ -1,21 +1,58 @@
 package cc.swelink.renderer;
 
-import org.joml.Matrix3x2f;
+import cc.swelink.settings.ModeSetting;
+
+import net.minecraft.util.ARGB;
 
 public final class HudPopAnimation {
+    public static final float SPEED = 12;
+    public static final float ZOOM_SPEED = 20;
+    private static final String BLUR = "Blur";
+    private static final String ZOOM = "Zoom";
     private static final float FAR = 0.25f;
+    private static final float MIN_BLUR = 0.01f;
+    private static final int BLUR_DOWNSAMPLE = 3;
+    private static final int MAX_BLUR_PASSES = 6;
+    private static final float BLUR_FADE = 3;
     private final SpringAnimation motion = new SpringAnimation();
     private final FrameClock clock = new FrameClock();
-    private final boolean smooth;
+    private final ModeSetting style;
     private boolean open;
     private float value;
 
-    public HudPopAnimation() {
-        this(false);
+    public HudPopAnimation(ModeSetting style) {
+        this.style = style;
     }
 
-    public HudPopAnimation(boolean smooth) {
-        this.smooth = smooth;
+    public static ModeSetting setting() {
+        return new ModeSetting("Animation", ZOOM, BLUR, ZOOM);
+    }
+
+    public static boolean zoom(ModeSetting style) {
+        return style.get().equals(ZOOM);
+    }
+
+    public static float speed(ModeSetting style) {
+        return zoom(style) ? ZOOM_SPEED : SPEED;
+    }
+
+    public static float scale(float value, float far) {
+        return far + value * (1 - far) + 0.06f * (float) Math.sin(Math.PI * value);
+    }
+
+    public static void reveal(Renderer2D renderer, ModeSetting style, float value, float x, float y, float width, float height,
+                              int edges) {
+        if (!zoom(style)) {
+            blur(renderer, value);
+            return;
+        }
+        renderer.opacity(value);
+        float pivotX = (edges & BlurRenderer.LEFT) != 0 ? x : (edges & BlurRenderer.RIGHT) != 0 ? x + width : x + width / 2;
+        float pivotY = (edges & BlurRenderer.TOP) != 0 ? y : (edges & BlurRenderer.BOTTOM) != 0 ? y + height : y + height / 2;
+        var pose = renderer.graphics.pose();
+        pose.translate(pivotX, pivotY);
+        pose.scale(scale(value, FAR));
+        pose.translate(-pivotX, -pivotY);
     }
 
     public void reset() {
@@ -41,51 +78,50 @@ public final class HudPopAnimation {
         return value;
     }
 
-    public static float pivotX(float x, float width, int edges) {
-        if ((edges & BlurRenderer.LEFT) != 0) return x;
-        if ((edges & BlurRenderer.RIGHT) != 0) return x + width;
-        return x + width / 2;
+    public static void blur(Renderer2D renderer, float value) {
+        boolean blurring = blurring(value);
+        renderer.opacity(blurring ? 1 : value);
+        renderer.afterContent(group(renderer, value, true));
     }
 
-    public static float pivotY(float y, float height, int edges) {
-        if ((edges & BlurRenderer.TOP) != 0) return y;
-        if ((edges & BlurRenderer.BOTTOM) != 0) return y + height;
-        return y + height / 2;
+    public static Runnable blurGroup(Renderer2D renderer, float value) {
+        return group(renderer, value, false);
     }
 
-    public static float scale(float value) {
-        return scale(value, FAR);
+    private static boolean blurring(float value) {
+        return 1 - Math.clamp(value, 0, 1) > MIN_BLUR;
     }
 
-    public static float scale(float value, float far) {
-        return far + value * (1 - far) + 0.06f * (float) Math.sin(Math.PI * value);
-    }
-
-    public static void pop(Matrix3x2f pose, float value, float x, float y, float width, float height, int edges) {
-        float centerX = pivotX(x, width, edges);
-        float centerY = pivotY(y, height, edges);
-        pose.translate(centerX, centerY);
-        pose.scale(scale(value));
-        pose.translate(-centerX, -centerY);
-    }
-
-    public void apply(Renderer2D renderer, float x, float y, float width, float height) {
-        apply(renderer, x, y, width, height, 0);
+    private static Runnable group(Renderer2D renderer, float value, boolean fade) {
+        float amount = 1 - Math.clamp(value, 0, 1);
+        if (!blurring(value)) return () -> {
+        };
+        var graphics = renderer.graphics;
+        var pose = graphics.pose();
+        int passes = Math.clamp(Math.round(amount * MAX_BLUR_PASSES), 1, MAX_BLUR_PASSES);
+        var background = BlurRenderer.snapshot(graphics, 1, 0);
+        var blurredBackground = BlurRenderer.snapshot(graphics, BLUR_DOWNSAMPLE, passes);
+        return () -> {
+            var blurredScene = BlurRenderer.snapshot(graphics, BLUR_DOWNSAMPLE, passes);
+            int shade = fade ? Math.round(255 * (1 - amount)) : 255;
+            int tint = ARGB.color(Math.round(255 * Math.clamp(amount * BLUR_FADE, 0, 1)), shade, shade, shade);
+            float previous = renderer.opacity();
+            pose.pushMatrix();
+            pose.identity();
+            renderer.opacity(1);
+            try {
+                renderer.blur.contentBlur(renderer, 0, 0, graphics.guiWidth(), graphics.guiHeight(), background,
+                        blurredBackground, blurredScene, tint);
+            } finally {
+                renderer.opacity(previous);
+                pose.popMatrix();
+            }
+        };
     }
 
     public void apply(Renderer2D renderer, float x, float y, float width, float height, int edges) {
         float delta = clock.nextDelta();
-        value = Math.clamp(motion.update(open ? 1 : 0, 20, smooth ? 1 : 0.85f, delta), 0, 1);
-        renderer.opacity(value);
-        if (smooth) {
-            float centerX = pivotX(x, width, edges);
-            float centerY = pivotY(y, height, edges);
-            var pose = renderer.graphics().pose();
-            pose.translate(centerX, centerY);
-            pose.scale(FAR + value * (1 - FAR));
-            pose.translate(-centerX, -centerY);
-            return;
-        }
-        pop(renderer.graphics().pose(), value, x, y, width, height, edges);
+        value = Math.clamp(motion.update(open ? 1 : 0, speed(style), 0.85f, delta), 0, 1);
+        reveal(renderer, style, value, x, y, width, height, edges);
     }
 }

@@ -33,7 +33,9 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     private static final float HEIGHT = HEADER_HEIGHT + ROWS * SLOT + (ROWS - 1) * SLOT_GAP + PADDING * 2;
     private static final float ICON_SIZE = UiTokens.PANEL_HEADER_ICON;
-    private static final float RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
+    private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.2f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final FrameClock clock = new FrameClock();
@@ -50,7 +52,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
         }
         if (!HudPlacement.canDrag(client) || !isEnabled()) stopDragging();
         float delta = clock.nextDelta();
-        float reveal = Math.clamp(visibility.update(isEnabled() ? 1 : 0, 20, 0.85f, delta), 0, 1);
+        float reveal = Math.clamp(visibility.update(isEnabled() ? 1 : 0, HudPopAnimation.speed(animation), 0.85f, delta), 0, 1);
         if (!isEnabled() && reveal <= 0.001f) {
             hide();
             return;
@@ -68,6 +70,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
             try (var renderer = new Renderer2D(graphics)) {
                 renderer.opacity(reveal);
                 int edges = placement.touchedEdges();
+                HudPopAnimation.reveal(renderer, animation, reveal, x, y, WIDTH, HEIGHT, edges);
                 renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, WIDTH, HEIGHT, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT,
                         ThemeColors.hudHeader(), edges);
                 renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + WIDTH - PADDING - ICON_SIZE,

@@ -1,6 +1,6 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.renderer.ThemeColors;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.PercentSetting;
@@ -33,6 +33,7 @@ public final class AmbienceModule extends Module {
     private final PercentSetting blurStrength = addSetting(new PercentSetting("Blur strength", 60));
     private final PercentSetting clouds = addSetting(new PercentSetting("Clouds", 60));
     private final BooleanSetting night = addSetting(new BooleanSetting("Darken At Night", true));
+    private final AccentSettings colors = new AccentSettings(this::addSetting, true);
     private final Matrix4f inverse = new Matrix4f();
     private final float[] inverseData = new float[16];
     private final long epoch = System.nanoTime();
@@ -60,8 +61,8 @@ public final class AmbienceModule extends Module {
         float end = distance.get();
         float start = end * (1 - MAX_THICKNESS * thickness.get() / 100f);
         float brightness = night.get() ? brightness(camera) : 1;
-        int accent = ThemeColors.primary();
-        int second = ThemeColors.secondary();
+        int accent = colors.primary();
+        int second = colors.secondary();
         inverse.set(projection).mul(camera.viewRotationMatrix).invert().get(inverseData);
         float time = (float) (((now - epoch) * 1.0e-9) % 3600);
         float zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0;

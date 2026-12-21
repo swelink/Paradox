@@ -77,7 +77,7 @@ public final class TargetEspRenderer {
         var center = target.getPosition(state.worldPartialTicks)
                 .add(0, target.getBbHeight() * 0.55, 0).subtract(state.cameraRenderState.pos);
         double time = snapshot.time();
-        int color = hurtColor(target, ThemeColors.primary(), state.worldPartialTicks);
+        int color = hurtColor(target, module.color(), state.worldPartialTicks);
         if (snapshot.mode().equals("Crosshair")) {
             crosshair(snapshot, pose, state, collector, center, time, color);
             return;

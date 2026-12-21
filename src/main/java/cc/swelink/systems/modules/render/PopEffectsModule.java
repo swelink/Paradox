@@ -1,8 +1,10 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.GlowParticles;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
+import cc.swelink.settings.SecondsSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,7 +24,9 @@ public final class PopEffectsModule extends Module {
     private final IntSetting speed = addSetting(new IntSetting("Speed", 35, 1, 100));
     private final IntSetting size = addSetting(new IntSetting("Size", 30, 5, 100));
     private final IntSetting gravity = addSetting(new IntSetting("Gravity", 6, 0, 30));
+    private final SecondsSetting duration = addSetting(new SecondsSetting("Duration", 22, 5, 100));
     private final ModeSetting effect = addSetting(new ModeSetting("Effect", "Star", GlowParticles.Shape.titles()));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final GlowParticles particles = new GlowParticles();
 
     public PopEffectsModule() {
@@ -34,7 +38,7 @@ public final class PopEffectsModule extends Module {
         if (client.level == null) return;
         particles.spawn(client.level, entity.getBoundingBox().getCenter(), amount.get(), speed.get() / 10f,
                 size.get() / 100f, gravity.get(),
-                List.of(GlowParticles.Shape.named(effect.get())),
+                List.of(GlowParticles.Shape.named(effect.get())), (float) duration.seconds(),
                 PopEffectsModule::totemColor);
     }
 
@@ -48,7 +52,7 @@ public final class PopEffectsModule extends Module {
     }
 
     public void submit(PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {
-        particles.submit(pose, state, collector);
+        particles.submit(pose, state, collector, colors.primary());
     }
 
     @Override

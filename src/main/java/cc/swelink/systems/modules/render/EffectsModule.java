@@ -1,7 +1,8 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.renderer.UiTokens;
 import cc.swelink.Paradox;
+import cc.swelink.gui.screens.ClickGuiStyle;
+import cc.swelink.renderer.UiTokens;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.Glass;
@@ -12,6 +13,7 @@ import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.PixelSnap;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -45,8 +47,9 @@ public final class EffectsModule extends Module implements PlacedHudElement {
     private static final float TIMER_GAP = 12;
     private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float CORNER_RADIUS = UiTokens.RADIUS_PANEL;
+    private static final float CORNER_RADIUS = UiTokens.RADIUS_HUD;
     private static final int MUTED_TEXT = 0xFFB8B7BE;
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.35f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
     private final SpringAnimation widthMotion = new SpringAnimation();
@@ -96,7 +99,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         }
         effectAnimations.entrySet().removeIf(entry -> !active.contains(entry.getKey())
                 && entry.getValue().space() == 0);
-        float reveal = Math.clamp(visibility.update(showing ? 1 : 0, 20, 0.85f, delta), 0, 1);
+        float reveal = Math.clamp(visibility.update(showing ? 1 : 0, HudPopAnimation.speed(animation), 0.85f, delta), 0, 1);
         if (!showing && reveal <= 0.001f) {
             visibility.reset(0);
             widthMotion.reset(0);
@@ -138,14 +141,13 @@ public final class EffectsModule extends Module implements PlacedHudElement {
             placement.updateAnchored(client, width, height, HEADER_HEIGHT);
             float x = placement.x();
             float y = placement.y();
-            renderer.opacity(reveal);
-            HudPopAnimation.pop(pose, reveal, x, y, width, height, placement.touchedEdges());
             int edges = placement.touchedEdges();
+            HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, height, edges);
             renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, CORNER_RADIUS,
-                    ThemeColors.hudPanel(), HEADER_HEIGHT, ThemeColors.hudHeader(), edges);
+                    ThemeColors.hudPanel(), HEADER_HEIGHT, ClickGuiStyle.bodyFill(), edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {
-                title.draw("Effects", x + PADDING, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
-                renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + width - PADDING - HEADER_ICON,
+                title.draw("Effects", x + PADDING + HEADER_ICON + ICON_GAP, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+                renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + PADDING,
                         y + (HEADER_HEIGHT - HEADER_ICON) / 2, HEADER_ICON, AccentWave.text());
 
                 float rowY = y + HEADER_HEIGHT + listPadding;

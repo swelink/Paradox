@@ -1,7 +1,7 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.CombatLagRenderer;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,6 +22,7 @@ public final class PopChamsModule extends Module {
 
     private static final long LIFETIME = 1_500_000_000L;
     private static final double RISE = 1.5;
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final List<Ghost> ghosts = new ArrayList<>();
 
     public PopChamsModule() {
@@ -42,7 +43,7 @@ public final class PopChamsModule extends Module {
         long now = System.nanoTime();
         ghosts.removeIf(ghost -> now - ghost.start >= LIFETIME);
         if (state.cameraRenderState.isPanoramicMode) return;
-        int accent = ThemeColors.primary();
+        int accent = colors.primary();
         for (var ghost : ghosts) {
             float fade = 1 - (now - ghost.start) / (float) LIFETIME;
             int alpha = Math.round(ARGB.alpha(CombatLagRenderer.GHOST_COLOR) * fade);

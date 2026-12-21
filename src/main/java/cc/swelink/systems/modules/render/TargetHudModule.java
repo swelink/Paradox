@@ -2,7 +2,8 @@ package cc.swelink.systems.modules.render;
 
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.utils.combat.Targets;
-import cc.swelink.Paradox;
+import cc.swelink.renderer.AccentSettings;
+import cc.swelink.gui.screens.ClickGuiStyle;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
@@ -42,6 +43,8 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     private static final float TRAIL_HOLD = 0.3f;
     private static final int DAMAGE_COLOR = 0xFFFF5252;
     private final SecondsSetting holdTime = addSetting(new SecondsSetting("Hold time", 10, 50));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private AbstractClientPlayer heldTarget;
     private long lastSeen;
     private final HudPlacement placement = new HudPlacement(0.5f, -1, true, 40);
@@ -74,7 +77,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
         boolean chat = HudPlacement.canDrag(client);
         AbstractClientPlayer selected = isEnabled() ? getTarget(client, chat) : null;
         float delta = visibilityClock.nextDelta();
-        visibility = Math.clamp(visibilityMotion.update(selected == null ? 0 : 1, 20, 0.85f,
+        visibility = Math.clamp(visibilityMotion.update(selected == null ? 0 : 1, HudPopAnimation.speed(animation), 0.85f,
                 delta), 0, 1);
         if (selected != null) exitingTarget = selected;
         AbstractClientPlayer player = exitingTarget;
@@ -122,7 +125,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
             placement.update(client, width, HEIGHT);
             renderer.opacity(visibility);
             int edges = placement.touchedEdges();
-            HudPopAnimation.pop(graphics.pose(), visibility, placement.x(), placement.y(), width, HEIGHT, edges);
+            HudPopAnimation.reveal(renderer, animation, visibility, placement.x(), placement.y(), width, HEIGHT, edges);
             graphics.pose().translate(placement.x(), placement.y());
             drawHud(renderer, player, width, health, trailingHealth, damageAge, edges, healthDigits, delta);
         } finally {
@@ -224,8 +227,8 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
                     barY + HEALTH_BAR_HEIGHT + 1);
         }
         if (filled > 0) {
-            renderer.sdf.clippedRoundedRect(contentX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, ThemeColors.primary(),
-                    contentX - 1, barY - 1, contentX + filled + (health >= 1 ? 1 : 0), barY + HEALTH_BAR_HEIGHT + 1);
+            renderer.sdf.clippedRoundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, colors.primary(),
+                    barX - 1, barY - 1, barX + filled + (health >= 1 ? 1 : 0), barY + HEALTH_BAR_HEIGHT + 1);
         }
     }
 

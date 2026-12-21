@@ -1,5 +1,6 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.HandShaderRenderer;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.systems.modules.Category;

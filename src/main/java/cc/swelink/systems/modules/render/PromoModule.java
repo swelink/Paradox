@@ -1,11 +1,12 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.TextRenderer;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiTokens;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -27,8 +28,10 @@ public final class PromoModule extends Module implements PlacedHudElement {
     private static final float AMPLITUDE = 5;
     private static final float WAVES = 2.5f;
     private static final float SPREAD = 0.45f;
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
+    private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0.5f, 0.9f, false).withCenterSnap();
-    private final HudPopAnimation enablePop = new HudPopAnimation();
+    private final HudPopAnimation enablePop = new HudPopAnimation(animation);
     private final String[] glyphs = TEXT.codePoints().mapToObj(Character::toString).toArray(String[]::new);
     private float[] offsets;
     private long rollStart;
@@ -75,17 +78,16 @@ public final class PromoModule extends Module implements PlacedHudElement {
             float x = placement.x();
             float y = placement.y();
             enablePop.apply(renderer, x, y, width, height, placement.touchedEdges());
-            renderer.opacity(enablePop.value());
-            TextRenderer.ColorFunction colors = AccentWave.wave(ThemeColors.primary(), 1);
+            TextRenderer.ColorFunction wave = AccentWave.wave(colors.primary(), 1);
             if (roll < 0) {
-                title.drawColored(TEXT, x, y, FONT_SIZE, colors);
+                title.drawColored(TEXT, x, y, FONT_SIZE, wave);
                 return;
             }
             float envelope = (float) Math.sin(Math.PI * roll);
             float phase = roll * WAVES * (float) Math.PI * 2;
             for (int i = 0; i < glyphs.length; i++) {
                 float lift = (float) Math.sin(phase - i * SPREAD) * AMPLITUDE * envelope;
-                title.drawColored(glyphs[i], x + offsets[i], y - lift, FONT_SIZE, colors);
+                title.drawColored(glyphs[i], x + offsets[i], y - lift, FONT_SIZE, wave);
             }
         } finally {
             pose.popMatrix();

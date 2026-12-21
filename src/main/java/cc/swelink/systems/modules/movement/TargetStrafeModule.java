@@ -1,6 +1,7 @@
 package cc.swelink.systems.modules.movement;
 
 import cc.swelink.Paradox;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
@@ -32,6 +33,7 @@ public final class TargetStrafeModule extends Module {
     });
     private final BooleanSetting optimalSpeed = addSetting(new BooleanSetting("Optimal speed", false));
     private final BooleanSetting invisible = addSetting(new BooleanSetting("Invisible", false));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private static final int TRACK_WINDOW = 4;
     private final Vec3[] history = new Vec3[2 * TRACK_WINDOW + 1];
     private final double[] driftX = new double[PushOrbitPlanner.horizon() + 1];
@@ -179,6 +181,10 @@ public final class TargetStrafeModule extends Module {
         if (!isEnabled() || !ring.get() || client.player == null || client.level == null
                 || client.gui.hud.isHidden()) return null;
         return Paradox.MODULES.get(KillauraModule.class).target(client);
+    }
+
+    public int color() {
+        return colors.primary();
     }
 
     public float orbitRadius() {

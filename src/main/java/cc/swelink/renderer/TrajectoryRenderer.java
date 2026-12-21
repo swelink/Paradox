@@ -38,7 +38,7 @@ public final class TrajectoryRenderer {
         var inverse = new Matrix4f(projection).invert();
         int width = client.getWindow().getWidth();
         int height = client.getWindow().getHeight();
-        int primary = ThemeColors.primary();
+        int primary = module.color();
         for (var prediction : predictions) {
             var path = prediction.path();
             if (path.points().size() < 2) continue;

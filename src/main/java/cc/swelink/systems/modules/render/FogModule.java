@@ -1,6 +1,6 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.renderer.ThemeColors;
+import cc.swelink.renderer.AccentSettings;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.PercentSetting;
@@ -31,6 +31,7 @@ public final class FogModule extends Module {
     private final PercentSetting opacity = addSetting(new PercentSetting("Opacity", 100));
     private final BooleanSetting sky = addSetting(new BooleanSetting("Tint Sky", true));
     private final BooleanSetting night = addSetting(new BooleanSetting("Darken At Night", true));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final Matrix4f inverse = new Matrix4f();
     private final float[] inverseData = new float[16];
     private float strength;
@@ -56,7 +57,7 @@ public final class FogModule extends Module {
         float end = distance.get();
         float start = end * (1 - MAX_THICKNESS * thickness.get() / 100f);
         float brightness = night.get() ? brightness(camera) : 1;
-        int accent = ThemeColors.primary();
+        int accent = colors.primary();
         var vanilla = camera.fogData == null ? null : camera.fogData.color;
         inverse.set(projection).mul(camera.viewRotationMatrix).invert().get(inverseData);
         PostEffectUtils.writeUniform(chain, "ParadoxFogInverse", inverseData);

@@ -14,6 +14,7 @@ import cc.swelink.systems.modules.combat.BacktrackModule;
 import cc.swelink.systems.modules.combat.FakeLagModule;
 import cc.swelink.systems.modules.combat.KnockbackDelayModule;
 import cc.swelink.systems.modules.combat.SprintResetModule;
+import cc.swelink.systems.modules.exploit.GrimEntityReachModule;
 import cc.swelink.systems.modules.combat.AntiBotModule;
 import cc.swelink.systems.modules.combat.StickyTargetModule;
 import cc.swelink.systems.modules.combat.AnchorAuraModule;
@@ -149,6 +150,7 @@ public class ModuleManager {
         register(new FakeLagModule());
         register(new KnockbackDelayModule());
         register(new SprintResetModule());
+        register(new GrimEntityReachModule());
         register(criticals);
         register(shieldBreaker);
         register(spearSwap);

@@ -10,6 +10,7 @@ public enum Category {
     PLAYER("Player", "player"),
     CLIENT("Client", "client"),
     MOVEMENT("Movement", "movement"),
+    EXPLOIT("Exploit", "exploit"),
     HUD("HUD", "hud"),
     SCRIPTS("Scripts", "scripts"),
     CONFIG("Config", "config");

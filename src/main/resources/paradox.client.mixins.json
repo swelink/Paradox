@@ -48,6 +48,7 @@
     "EntityRendererNametagsMixin",
     "ClientPacketListenerLatencyMixin",
     "LocalPlayerCriticalSprintMixin",
+    "PlayerGrimEntityReachMixin",
     "LocalPlayerSprintResetMixin",
     "LocalPlayerRotationMixin",
     "LocalPlayerInputAccess",

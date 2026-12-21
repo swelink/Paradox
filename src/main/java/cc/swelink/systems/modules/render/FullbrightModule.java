@@ -7,6 +7,8 @@ import net.minecraft.client.renderer.LightmapRenderStateExtractor;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 
 public final class FullbrightModule extends Module {
+    private final boolean Bypass = true;
+
     private final PercentSetting brightness = addSetting(new PercentSetting("Brightness", 100));
 
     public FullbrightModule() {

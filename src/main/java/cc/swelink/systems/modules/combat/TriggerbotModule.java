@@ -22,6 +22,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
 public final class TriggerbotModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting critMode = addSetting(new ModeSetting("Crit mode", "Off", "Off", "Smart", "Strict"));
     private final PercentSetting swordCooldown = addSetting(new PercentSetting("Sword cooldown", 90));
     private final PercentSetting itemCooldown = addSetting(new PercentSetting("Item cooldown", 100));

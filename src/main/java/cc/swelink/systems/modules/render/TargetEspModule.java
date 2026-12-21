@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class TargetEspModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Ghost", "Ghost", "Crosshair", "Ring"));
     private final IntSetting size = addSetting(new IntSetting("Size", 75, 25, 150));
     private final IntSetting speed = addSetting(new IntSetting("Speed", 10, 2, 30));

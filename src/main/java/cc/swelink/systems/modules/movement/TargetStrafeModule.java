@@ -21,6 +21,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 public final class TargetStrafeModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting ring = addSetting(new BooleanSetting("Ring", true));
     private final IntSetting distance = addSetting(new IntSetting("Distance", 25, 5, 60) {
         @Override

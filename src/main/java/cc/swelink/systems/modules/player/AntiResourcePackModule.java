@@ -8,6 +8,8 @@ import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 
 public final class AntiResourcePackModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Spoof", "Spoof", "Decline"));
 
     public AntiResourcePackModule() {

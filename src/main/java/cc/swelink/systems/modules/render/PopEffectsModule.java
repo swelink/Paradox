@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class PopEffectsModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting amount = addSetting(new IntSetting("Amount", 20, 1, 60));
     private final IntSetting speed = addSetting(new IntSetting("Speed", 35, 1, 100));
     private final IntSetting size = addSetting(new IntSetting("Size", 30, 5, 100));

@@ -31,6 +31,8 @@ import java.util.HashSet;
 import java.util.Map;
 
 public final class EffectsModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final float MIN_WIDTH = 150;
     private static final float MAX_WIDTH = 300;
     private static final float PADDING = UiTokens.PANEL_PADDING;

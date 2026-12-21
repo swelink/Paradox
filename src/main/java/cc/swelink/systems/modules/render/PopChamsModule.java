@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PopChamsModule extends Module {
+    private final boolean Bypass = true;
+
     private static final long LIFETIME = 1_500_000_000L;
     private static final double RISE = 1.5;
     private final List<Ghost> ghosts = new ArrayList<>();

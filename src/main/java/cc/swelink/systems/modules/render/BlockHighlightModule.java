@@ -24,6 +24,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 
 public final class BlockHighlightModule extends Module {
+    private final boolean Bypass = true;
+
     private final GlowSettings shader = new GlowSettings(this::addSetting, () -> true, 0);
     private final IntSetting speed = addSetting(new IntSetting("Speed", 12, 1, 30));
     private final HandShaderRenderer renderer = new HandShaderRenderer();

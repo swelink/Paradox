@@ -26,6 +26,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class KeybindHudModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final float MIN_WIDTH = 150;
     private static final float MAX_WIDTH = 280;
     private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;

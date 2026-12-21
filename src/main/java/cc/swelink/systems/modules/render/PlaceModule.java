@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PlaceModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int MAX_BOXES = 64;
     private static final float FILL_ALPHA = 0.18f;
     private final MillisecondsSetting duration = addSetting(new MillisecondsSetting("Duration", 500, 100, 2000));

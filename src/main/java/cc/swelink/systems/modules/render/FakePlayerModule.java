@@ -20,6 +20,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import java.util.UUID;
 
 public final class FakePlayerModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int ID = -1337420;
     private FakePlayerEntity fake;
     private ClientLevel level;

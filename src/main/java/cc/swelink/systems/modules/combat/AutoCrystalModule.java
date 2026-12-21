@@ -24,6 +24,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
 public final class AutoCrystalModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting placeDelay = addSetting(new IntSetting("Place delay", 1, 1, 20));
     private final IntSetting breakDelay = addSetting(new IntSetting("Break delay", 1, 1, 20));

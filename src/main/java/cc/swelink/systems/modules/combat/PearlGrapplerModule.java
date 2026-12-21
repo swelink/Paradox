@@ -39,6 +39,8 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class PearlGrapplerModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int ROTATION_PRIORITY = 10;
     private static final int TIMEOUT = 40;
     private static final int MAX_FLIGHT_TICKS = 100;

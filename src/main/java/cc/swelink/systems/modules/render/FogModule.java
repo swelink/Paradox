@@ -15,6 +15,8 @@ import net.minecraft.world.level.material.FogType;
 import org.joml.Matrix4f;
 
 public final class FogModule extends Module {
+    private final boolean Bypass = true;
+
     private static final float FADE_SPEED = 6;
     private static final float SKY_STRENGTH = 1;
     private static final float MAX_THICKNESS = 0.8f;

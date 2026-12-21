@@ -47,6 +47,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.function.Predicate;
 
 public final class DiveMaceModule extends Module {
+    private final boolean Bypass = true;
+
     private enum State {
         IDLE, TAKEOFF, CLIMB, DIVE, STRIKE, RECOVER
     }

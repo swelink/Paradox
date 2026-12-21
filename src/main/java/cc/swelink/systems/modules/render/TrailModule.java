@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class TrailModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double MIN_MOVE = 0.05;
 
     private final IntSetting amount = addSetting(new IntSetting("Amount", 3, 1, 20));

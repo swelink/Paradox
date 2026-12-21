@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class SafeCartModule extends Module {
+    private final boolean Bypass = true;
+
     private static final float WORTH_IT = 0.5f;
     private static final double SEARCH = 10;
     private static final double CART_HEIGHT = 0.0625;

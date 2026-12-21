@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import java.util.Locale;
 
 public final class CapeModule extends Module {
+    private final boolean Bypass = true;
+
     private static final Identifier VANILLA_ELYTRA = Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
     private static final ClientAsset.Texture DEFAULT_ELYTRA = new ClientAsset.ResourceTexture(VANILLA_ELYTRA, VANILLA_ELYTRA);
 

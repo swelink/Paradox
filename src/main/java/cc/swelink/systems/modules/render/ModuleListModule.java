@@ -29,6 +29,8 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ModuleListModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final Set<String> HIDDEN_MODES = Set.of("Rotation", "Movefix mode");
     private static final float FONT_SIZE = UiTokens.TEXT_CAPTION;
     private static final float BOX_HEIGHT = 15;

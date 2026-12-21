@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class OmnisprintModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting rotations = addSetting(new BooleanSetting("Rotations", true));
     private Input movement = Input.EMPTY;
 

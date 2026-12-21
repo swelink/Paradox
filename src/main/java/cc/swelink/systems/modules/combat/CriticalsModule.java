@@ -26,6 +26,8 @@ import net.minecraft.world.level.block.WebBlock;
 import net.minecraft.world.phys.Vec3;
 
 public final class CriticalsModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Legit", "Legit", "Custom"));
     private final IntSetting radius = addSetting(new IntSetting("Radius", 3, 1, 6));
     private LocalPlayer spoofedPlayer;

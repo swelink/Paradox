@@ -16,6 +16,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Items;
 
 public final class KeyPearlModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
     private final IntSetting switchBackDelay = addSetting(new IntSetting("Swap back delay", 1, 1, 20));
     private int originalSlot = -1;

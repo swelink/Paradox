@@ -21,6 +21,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 
 public final class InventoryHudModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final int COLUMNS = 9;
     private static final int ROWS = 3;
     private static final float SLOT = 20;

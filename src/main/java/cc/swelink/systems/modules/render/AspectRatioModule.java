@@ -5,6 +5,8 @@ import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 
 public final class AspectRatioModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting ratio = addSetting(new ModeSetting("Ratio", "16:9", "16:10", "4:3", "16:9", "5:4"));
 
     public AspectRatioModule() {

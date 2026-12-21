@@ -17,6 +17,8 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 
 public final class ShieldbreakerModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private LocalPlayer swappedPlayer;
     private int originalSlot = -1;

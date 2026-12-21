@@ -11,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import org.lwjgl.sdl.SDLMouse;
 
 public final class MiddleClickFriendModule extends Module {
+    private final boolean Bypass = true;
+
     private boolean pressed;
 
     public MiddleClickFriendModule() {

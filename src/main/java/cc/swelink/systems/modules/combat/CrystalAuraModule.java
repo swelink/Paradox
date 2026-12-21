@@ -59,6 +59,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 public final class CrystalAuraModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double BLAST_REACH = 12;
     private static final float MIN_BLAST = 1;
     private static final float NEAR_BEST = 0.75f;

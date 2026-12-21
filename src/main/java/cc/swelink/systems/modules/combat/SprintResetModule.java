@@ -19,6 +19,8 @@ import net.minecraft.world.entity.player.Input;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class SprintResetModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "SprintTap", "SprintTap", "WTap"));
     private final PercentSetting chance = addSetting(new PercentSetting("Chance", 100));
     private final IntSetting hurtTime = addSetting(new IntSetting("Hurt time", 10, 0, 10));

@@ -31,6 +31,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class AutoPotModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int PRIORITY = 7;
     private static final double REACH = 4;
     private static final int HEAL_TIMEOUT = 20;

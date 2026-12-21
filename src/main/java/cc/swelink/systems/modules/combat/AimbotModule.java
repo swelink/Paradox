@@ -15,6 +15,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 
 public final class AimbotModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting range = addSetting(new IntSetting("Range", 3, 1, 6));
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());

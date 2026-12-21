@@ -5,6 +5,8 @@ import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
 
 public final class HudEditorModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModuleManager manager;
 
     public HudEditorModule(ModuleManager manager) {

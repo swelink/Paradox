@@ -9,6 +9,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
 public final class FreelookModule extends Module {
+    private final boolean Bypass = true;
+
     private LocalPlayer player;
     private float yaw;
     private float pitch;

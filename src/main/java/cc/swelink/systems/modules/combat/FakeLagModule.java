@@ -47,6 +47,8 @@ import java.util.Comparator;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class FakeLagModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Dynamic", "Dynamic", "Constant"));
     private final MillisecondsSetting minDelay = addSetting(new MillisecondsSetting("Min delay", 200, 0, 1000));
     private final MillisecondsSetting maxDelay = addSetting(new MillisecondsSetting("Max delay", 350, 0, 1000));

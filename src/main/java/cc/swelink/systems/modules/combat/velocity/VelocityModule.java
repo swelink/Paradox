@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 
 public final class VelocityModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Custom", "Custom", "Jump Reset", "Minemen"));
     private final NormalVelocity normal = new NormalVelocity(this);
     private final JumpResetVelocity jumpReset = new JumpResetVelocity(this);

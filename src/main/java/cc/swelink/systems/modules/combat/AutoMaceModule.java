@@ -31,6 +31,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import java.util.function.Predicate;
 
 public final class AutoMaceModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting shieldBreaker = addSetting(new BooleanSetting("Shield breaker", true));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));

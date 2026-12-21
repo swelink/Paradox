@@ -13,6 +13,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 public final class StickyTargetModule extends Module {
+    private final boolean Bypass = true;
+
     private final SecondsSetting duration = addSetting(new SecondsSetting("Duration", 30, 10, 50));
     private ClientLevel level;
     private int targetId = -1;

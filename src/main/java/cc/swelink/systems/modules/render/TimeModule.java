@@ -7,6 +7,8 @@ import cc.swelink.systems.modules.Module;
 import java.util.Locale;
 
 public final class TimeModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int DAY_TICKS = 24000;
     private static final int DAY_MINUTES = 1440;
     private static final int SUNRISE_MINUTES = 360;

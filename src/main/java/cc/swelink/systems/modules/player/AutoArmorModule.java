@@ -26,6 +26,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 public final class AutoArmorModule extends Module {
+    private final boolean Bypass = true;
+
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final ModeSetting swapMode = addSetting(new ModeSetting("Swap mode", "Vanilla", "Vanilla", "Click"));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));

@@ -12,6 +12,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 public final class FlyModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Custom", "Custom", "Creative"));
     private final IntSetting speed = addSetting(new IntSetting("Speed", 109, 10, 500) {
         @Override

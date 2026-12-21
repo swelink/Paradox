@@ -22,6 +22,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 public final class SpearSwapModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting fastSpear = addSetting(new BooleanSetting("FastSpear", false));
     private final IntSetting attacks = addSetting(new IntSetting("Attacks", 1, 1, 10));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));

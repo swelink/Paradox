@@ -15,6 +15,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class TextHudModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private final StringSetting text = addSetting(new StringSetting("Text", "Paradox", 64));
     private final HudPlacement placement = new HudPlacement(0, 0.1f, false).withCenterSnap();

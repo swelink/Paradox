@@ -39,6 +39,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class AutoTrapModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double JUMP_HEIGHT = 1.0;
     private final BooleanSetting headWeb = addSetting(new BooleanSetting("Head web", true));
     private final BooleanSetting jump = addSetting(new BooleanSetting("Jump", true));

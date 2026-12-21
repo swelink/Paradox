@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Optional;
 
 public final class BowBotModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int ROTATION_PRIORITY = 3;
     private static final int BOW_DELAY = 2;
     private static final int CROSSBOW_DELAY = 1;

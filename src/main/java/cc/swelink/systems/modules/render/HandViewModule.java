@@ -8,6 +8,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Locale;
 
 public final class HandViewModule extends Module {
+    private final boolean Bypass = true;
+
     private static final float PIVOT_Y = -0.52f;
     private static final float PIVOT_Z = -0.72f;
     private static final float DEPTH = 0.45f;

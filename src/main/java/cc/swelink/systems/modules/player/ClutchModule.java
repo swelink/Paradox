@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class ClutchModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int PREDICTED_TICKS = 40;
     private static final int AIM_AHEAD_TICKS = 2;
     private static final int SEARCH_RADIUS = 3;

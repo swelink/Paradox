@@ -7,6 +7,8 @@ import cc.swelink.systems.modules.Module;
 import java.util.Locale;
 
 public final class TimerModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting multiplier = addSetting(new IntSetting("Multiplier", 10, 1, 100) {
         @Override
         protected String formatValue(int value) {

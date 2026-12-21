@@ -26,6 +26,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 public final class AntiBotModule extends Module {
+    private final boolean Bypass = true;
+
     private static final Pattern REAL_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private static final double CLOSE_RANGE = 20;
     private static final long PING_GRACE = 40_000_000_000L;

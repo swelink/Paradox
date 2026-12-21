@@ -16,6 +16,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class SpinbotModule extends Module {
+    private final boolean Bypass = true;
+
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private LocalPlayer spinningPlayer;
     private float yawOffset;

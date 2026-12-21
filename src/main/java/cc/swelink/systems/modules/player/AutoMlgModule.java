@@ -30,6 +30,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class AutoMlgModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int AIM_LEAD_TICKS = 8;
     private static final int ROTATION_PRIORITY = 10;
     private static final int PICKUP_TIMEOUT_TICKS = 60;

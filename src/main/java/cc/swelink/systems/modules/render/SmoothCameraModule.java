@@ -11,6 +11,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 public final class SmoothCameraModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting smoothness = addSetting(new IntSetting("Smoothness", 5, 0, 10));
     private Vec3 position;
     private Vec3 previousTarget;

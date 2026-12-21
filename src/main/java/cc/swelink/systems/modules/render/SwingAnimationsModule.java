@@ -17,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwingAnimationType;
 
 public final class SwingAnimationsModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Default", "Default", "Flick", "Swipe", "Power"));
     private final IntSetting speed = addSetting(new IntSetting("Speed", 100, 25, 300) {
         @Override

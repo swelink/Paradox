@@ -26,6 +26,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import java.util.Locale;
 
 public final class TargetHudModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final int TRACK = 0xFF252529;
     private static final float MIN_WIDTH = 172;
     private static final float HEAD_SIZE = 36;

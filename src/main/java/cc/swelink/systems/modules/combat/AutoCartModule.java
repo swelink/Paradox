@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class AutoCartModule extends Module {
+    private final boolean Bypass = true;
+
     private static final List<Item> RAILS = List.of(Items.RAIL, Items.POWERED_RAIL, Items.DETECTOR_RAIL, Items.ACTIVATOR_RAIL);
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final BlockInteractionController<Target> interaction = new BlockInteractionController<>(

@@ -50,6 +50,8 @@ import java.util.List;
 import java.util.Optional;
 
 public final class CartAuraModule extends Module {
+    private final boolean Bypass = true;
+
     private static final List<Item> RAILS = List.of(Items.RAIL, Items.POWERED_RAIL, Items.DETECTOR_RAIL, Items.ACTIVATOR_RAIL);
     private static final int ROTATION_PRIORITY = 5;
     private static final double NEXT_TO_ENEMY = 2;

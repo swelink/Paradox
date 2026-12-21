@@ -28,6 +28,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 public final class AutoExpModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int PRIORITY = -100;
     private static final double REACH = 4;
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};

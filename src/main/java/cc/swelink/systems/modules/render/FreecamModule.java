@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 public final class FreecamModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting speed = addSetting(new IntSetting("Speed", 10, 1, 50) {
         @Override
         protected String formatValue(int value) {

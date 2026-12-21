@@ -39,6 +39,8 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class AnchorAuraModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double NEXT_TO_ENEMY = 2;
     private static final double PLAYER_MARGIN = 0.3;
     private static final int PREDICT_TICKS = 3;

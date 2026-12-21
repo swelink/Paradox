@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Optional;
 
 public final class NametagsModule extends Module {
+    private final boolean Bypass = true;
+
     public static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private static final float PADDING = 7;
     private static final float HEIGHT = 22;

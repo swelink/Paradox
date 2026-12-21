@@ -9,6 +9,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 
 public final class FastPlaceModule extends Module {
+    private final boolean Bypass = true;
+
     private final IntSetting delay = addSetting(new IntSetting("Delay", 1, 1, 3) {
         @Override
         protected String formatValue(int value) {

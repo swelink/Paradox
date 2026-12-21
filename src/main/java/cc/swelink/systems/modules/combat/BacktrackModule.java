@@ -36,6 +36,8 @@ import java.util.Comparator;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class BacktrackModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting targetMode = addSetting(new ModeSetting("Target", "Attack", "Attack", "Range", "Adaptive"));
     private final MillisecondsSetting minDelay = addSetting(new MillisecondsSetting("Min delay", 100, 0, 5000));
     private final MillisecondsSetting maxDelay = addSetting(new MillisecondsSetting("Max delay", 150, 0, 5000));

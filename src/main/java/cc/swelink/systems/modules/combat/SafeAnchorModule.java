@@ -41,6 +41,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class SafeAnchorModule extends Module {
+    private final boolean Bypass = true;
+
     private static final float WORTH_IT = 0.5f;
     private static final int GIVE_UP_TICKS = 20;
     private static final int ANCHOR_GIVE_UP_TICKS = 60;

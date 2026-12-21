@@ -13,6 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Input;
 
 public final class AutoElyModule extends Module {
+    private final boolean Bypass = true;
+
     public AutoElyModule() {
         super("AutoEly", "Takes off and recasts elytra", Category.MOVEMENT);
     }

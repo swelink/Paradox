@@ -42,6 +42,8 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class TrajectoryModule extends Module {
+    private final boolean Bypass = true;
+
     private static final UUID HELD_TAG = new UUID(0, 0);
     private static final double TAG_GLIDE = 35;
     private static final double PATH_GLIDE = 28;

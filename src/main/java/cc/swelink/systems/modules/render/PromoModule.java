@@ -17,6 +17,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class PromoModule extends Module implements PlacedHudElement {
+    private final boolean Bypass = true;
+
     private static final String TEXT = "https://github.com/swelink/paradox";
     private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private static final long MIN_PAUSE = 3_000_000_000L;

@@ -20,6 +20,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 public final class PearlCatchModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double ABOVE = 10;
     private static final double SPREAD = 0.087;
     private static final int TIMEOUT = 2400;

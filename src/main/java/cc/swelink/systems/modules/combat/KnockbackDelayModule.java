@@ -29,6 +29,8 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class KnockbackDelayModule extends Module {
+    private final boolean Bypass = true;
+
     private static final long PLAYER_HIT_WINDOW = 150_000_000L;
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Always", "Always", "Range", "Attack"));
     private final IntSetting range = addSetting(new IntSetting("Range", 6, 1, 6));

@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class HitEffectsModule extends Module {
+    private final boolean Bypass = true;
+
     private static final double REACH = 8;
     private static final long CRIT_WINDOW = 1_000_000_000L;
 

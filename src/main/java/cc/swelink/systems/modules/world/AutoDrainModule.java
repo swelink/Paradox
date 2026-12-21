@@ -31,6 +31,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class AutoDrainModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting ignoreSelf = addSetting(new BooleanSetting("Ignore self", true));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final PlacedFluidTracker placedFluids = new PlacedFluidTracker();

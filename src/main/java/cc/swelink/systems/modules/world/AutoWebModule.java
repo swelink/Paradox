@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.Set;
 
 public final class AutoWebModule extends Module {
+    private final boolean Bypass = true;
+
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final BlockInteractionController<Target> interaction = new BlockInteractionController<>(
             this, this::isEnabled, this::addSetting, true) {

@@ -17,6 +17,8 @@ import net.minecraft.world.item.Items;
 import org.lwjgl.sdl.SDLMouse;
 
 public final class HoverTotemModule extends Module {
+    private final boolean Bypass = true;
+
     private final BooleanSetting offhand = addSetting(new BooleanSetting("Offhand", true));
     private final IntSetting hotbarSlot = addSetting(new IntSetting("Hotbar slot", 0, 0, 9) {
         @Override

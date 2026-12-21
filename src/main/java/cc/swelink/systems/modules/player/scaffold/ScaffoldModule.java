@@ -1,20 +1,27 @@
-package cc.swelink.systems.modules.player;
+package cc.swelink.systems.modules.player.scaffold;
 
-import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.InputEvent;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.PreTickEvent;
 import cc.swelink.events.TickBoundaryEvent;
+import cc.swelink.settings.BindModeSetting;
+import cc.swelink.settings.BindSetting;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
-import cc.swelink.systems.modules.render.DynamicIslandModule;
+import cc.swelink.systems.modules.player.scaffold.mode.GodbridgeScaffold;
+import cc.swelink.systems.modules.player.scaffold.mode.HypixelScaffold;
+import cc.swelink.systems.modules.player.scaffold.mode.NinjaScaffold;
+import cc.swelink.systems.modules.player.scaffold.mode.NormalScaffold;
+import cc.swelink.systems.modules.player.scaffold.mode.ScaffoldMode;
+import cc.swelink.systems.modules.player.scaffold.mode.TellyScaffold;
 import cc.swelink.utils.player.FallPrediction;
 import cc.swelink.utils.rotation.Rotation;
+import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.world.BlockInteractionController;
 import cc.swelink.utils.world.BlockPlacement;
 
@@ -37,22 +44,17 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class ScaffoldModule extends Module {
+    private final boolean Bypass = true;
+
     private static final int LOOKAHEAD_TICKS = 3;
     private static final int ROTATION_PRIORITY = 8;
-    private static final float REST_PITCH = 80;
     private static final double STEP_HEIGHT = 0.6;
     private static final double EDGE_MARGIN = 0.1;
-    private static final double NINJA_EDGE = 0.05;
     private static final double YAW_JITTER = 0.25;
     private static final double PITCH_JITTER = 0.6;
     private static final float MIN_PITCH = 30;
     private static final float PITCH_STEP = 0.5f;
-    private static final int[] YAW_STEPS = {0, 1, -1, 2, -2, 3, -3, 4};
-    private static final int[] GODBRIDGE_RIGHT = {1, -1, 0, 2, -2};
-    private static final int[] GODBRIDGE_LEFT = {-1, 1, 0, 2, -2};
-    private static final float GODBRIDGE_STRAIGHT_PITCH = 75.7f;
-    private static final float GODBRIDGE_DIAGONAL_PITCH = 75.6f;
-    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "Godbridge", "Ninja", "Telly"));
+    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "Godbridge", "Ninja", "Telly", "Hypixel"));
     private final BooleanSetting keepY = addSetting(new BooleanSetting("Keep Y", false));
     private final BooleanSetting ledge = addSetting(new BooleanSetting("Ledge", true));
     private final IntSetting straightTicks = addSetting(new IntSetting("Straight ticks", 0, 0, 5));
@@ -91,19 +93,19 @@ public final class ScaffoldModule extends Module {
 
         @Override
         protected Rotation adjustAim(Minecraft client, BlockPlacement.Target target, Rotation aim) {
-            return ScaffoldModule.this.adjustAim(client, target, aim);
+            return selectedMode().adjustAim(client, target, aim);
         }
 
         @Override
         protected InteractionResult interact(Minecraft client, BlockPlacement.Target target, InteractionHand hand,
                                              BlockHitResult hit, Rotation rotation) {
-            rerollJitter();
+            selectedMode().interacted();
             return super.interact(client, target, hand, hit, rotation);
         }
 
         @Override
         protected BlockPlacement.Target findTarget(Minecraft client) {
-            current = ScaffoldModule.this.findTarget(client);
+            current = stocked(client, ScaffoldModule.this.findTarget(client));
             return current;
         }
 
@@ -122,14 +124,18 @@ public final class ScaffoldModule extends Module {
             return trace(client, client.player.getEyePosition(), target, rotation);
         }
     };
+    private final NormalScaffold normal = new NormalScaffold(this);
+    private final GodbridgeScaffold godbridge = new GodbridgeScaffold(this);
+    private final NinjaScaffold ninja = new NinjaScaffold(this);
+    private final TellyScaffold telly = new TellyScaffold(this);
+    private final HypixelScaffold hypixel = new HypixelScaffold(this);
+    private final List<ScaffoldMode> modes = List.of(normal, godbridge, ninja, telly, hypixel);
 
     private Input movement = Input.EMPTY;
     private BlockPlacement.Target current;
     private Vec3 predictedEyes;
     private int keptLevel = Integer.MIN_VALUE;
-    private int startBlocks;
     private int airTicks;
-    private boolean rightSide;
     private float jitterYaw;
     private float jitterPitch;
     private Rotation rest;
@@ -137,18 +143,25 @@ public final class ScaffoldModule extends Module {
     public ScaffoldModule() {
         super("Scaffold", "Places blocks under you", Category.PLAYER);
         interaction.setDefaultDelays(0, 0);
-        keepY.visibleWhen(() -> !ninja() && !godbridge());
-        ledge.visibleWhen(() -> !ninja());
-        straightTicks.visibleWhen(this::telly);
+        keepY.visibleWhen(() -> !selected(ninja) && !selected(godbridge));
+        ledge.visibleWhen(() -> !selected(ninja));
+        straightTicks.visibleWhen(() -> selected(telly));
+        interaction.rotations().exactWhen(() -> selected(hypixel));
+        for (var setting : settings()) {
+            if (setting != mode && setting != interaction.rotations().speedSetting()
+                    && setting != interaction.placeDelaySetting()
+                    && !interaction.rotations().moveFixSetting(setting) && !(setting instanceof BindSetting)
+                    && !(setting instanceof BindModeSetting)) setting.visibleAlsoWhen(() -> !selected(hypixel));
+        }
     }
 
     @Override
     protected void onEnable() {
         keptLevel = Integer.MIN_VALUE;
-        startBlocks = 0;
         airTicks = 0;
         current = null;
         rest = null;
+        hypixel.reset();
         rerollJitter();
     }
 
@@ -157,31 +170,27 @@ public final class ScaffoldModule extends Module {
         var player = client.player;
         if (player != null) {
             airTicks = player.onGround() ? 0 : airTicks + 1;
+            if (airTicks == 1) hypixel.rerollJump();
+            selectedMode().tick();
             if (player.onGround() || keptLevel == Integer.MIN_VALUE) keptLevel = Mth.floor(player.getY()) - 1;
         }
         interaction.tick(client);
         if (!isEnabled() || player == null) return;
         int blocks = BlockPlacement.hotbarBlocks(player.getInventory());
-        startBlocks = Math.max(startBlocks, blocks);
-        Paradox.MODULES.get(DynamicIslandModule.class).counter("scaffold", name(), blocks, startBlocks, "");
         if (!interaction.hasTarget() && BlockInteractionController.active(client)) holdAim(client, player, blocks > 0);
     }
 
     private void holdAim(Minecraft client, LocalPlayer player, boolean blocks) {
         var rotations = interaction.rotations();
-        if (telly() && (player.onGround() || airTicks <= straightTicks.get())) {
-            if (moving()) rotations.request(client, new Rotation(player.getYRot(), player.getXRot()), ROTATION_PRIORITY);
+        var scaffoldMode = selectedMode();
+        if (scaffoldMode.forwardPhase(client, player)) {
+            if (moving()) rotations.request(client, scaffoldMode.planned(client, new Rotation(player.getYRot(), player.getXRot()), true), ROTATION_PRIORITY);
             rest = null;
             return;
         }
         if (!blocks) return;
-        if (moving()) {
-            float back = movementYaw(player) + 180;
-            float yaw = godbridge() ? back + (rightSide ? 45 : -45) : back;
-            float pitch = rest != null ? rest.pitch() : godbridge() ? GODBRIDGE_STRAIGHT_PITCH : REST_PITCH;
-            rest = new Rotation(yaw + jitterYaw, pitch);
-        }
-        if (rest != null) rotations.request(client, rest, ROTATION_PRIORITY);
+        if (moving()) rest = scaffoldMode.movingRest(player, movementYaw(player) + 180, rest);
+        if (rest != null) rotations.request(client, scaffoldMode.planned(client, rest, false), ROTATION_PRIORITY);
     }
 
     @Override
@@ -196,25 +205,65 @@ public final class ScaffoldModule extends Module {
         current = null;
     }
 
-    private boolean godbridge() {
-        return mode.get().equals("Godbridge");
+    public boolean selected(ScaffoldMode candidate) {
+        return mode.get().equals(candidate.name());
     }
 
-    private boolean ninja() {
-        return mode.get().equals("Ninja");
+    private ScaffoldMode selectedMode() {
+        for (var scaffoldMode : modes) {
+            if (selected(scaffoldMode)) return scaffoldMode;
+        }
+        return normal;
     }
 
-    private boolean telly() {
-        return mode.get().equals("Telly");
+    public RotationSettings rotations() {
+        return interaction.rotations();
     }
 
-    private boolean keepsY() {
-        return godbridge() || keepY.get() && !ninja();
+    public Rotation rest() {
+        return rest;
+    }
+
+    public void rest(Rotation rotation) {
+        rest = rotation;
+    }
+
+    public float jitterYaw() {
+        return jitterYaw;
+    }
+
+    public float jitterPitch() {
+        return jitterPitch;
+    }
+
+    public void jitter(float yaw, float pitch) {
+        jitterYaw = yaw;
+        jitterPitch = pitch;
+    }
+
+    public int airTicks() {
+        return airTicks;
+    }
+
+    public int straightTicks() {
+        return straightTicks.get();
+    }
+
+    public boolean jumpHeld() {
+        return movement.jump();
+    }
+
+    public int landingTicks(Minecraft client, LocalPlayer player, int maxTicks) {
+        for (int ticks = 1; ticks <= maxTicks; ticks++) {
+            var landing = FallPrediction.predict(client.level, player, ticks);
+            if (landing.kind() == FallPrediction.Kind.GROUND) return landing.top() > keptLevel ? ticks : 0;
+        }
+        return 0;
     }
 
     private int level(LocalPlayer player) {
         int below = Mth.floor(player.getY()) - 1;
-        if (!keepsY() || keptLevel == Integer.MIN_VALUE || player.getY() < keptLevel + 1) return below;
+        if (!selectedMode().keepsY(keepY.get()) || keptLevel == Integer.MIN_VALUE || player.getY() < keptLevel + 1) return below;
         return movement.jump() && !moving() ? below : keptLevel;
     }
 
@@ -223,11 +272,24 @@ public final class ScaffoldModule extends Module {
                 raycast.target() ? target.hit().getBlockPos() : null);
     }
 
+    private BlockPlacement.Target stocked(Minecraft client, BlockPlacement.Target target) {
+        return target == null ? null : target.withSlot(BlockPlacement.stockedSlot(client.player.getInventory()));
+    }
+
+    private Item blockItem(LocalPlayer player) {
+        var inventory = player.getInventory();
+        int slot = BlockPlacement.stockedSlot(inventory);
+        return slot < 0 ? null : inventory.getItem(slot).getItem();
+    }
+
     private BlockPlacement.Target findTarget(Minecraft client) {
+        if (!selectedMode().placing(client, client.player)) return null;
+        return searchTarget(client);
+    }
+
+    private BlockPlacement.Target searchTarget(Minecraft client) {
         var player = client.player;
-        if (telly() && (player.onGround() || airTicks <= straightTicks.get())) return null;
-        if (ninja() && !player.isCrouching()) return null;
-        var item = BlockPlacement.placeableItem(player.getInventory());
+        var item = blockItem(player);
         if (item == null) return null;
         int level = level(player);
         for (int tick = 0; tick <= LOOKAHEAD_TICKS; tick++) {
@@ -248,31 +310,39 @@ public final class ScaffoldModule extends Module {
     private BlockPlacement.Target bridge(Minecraft client, BlockPos pos, Vec3 at, Item item) {
         var around = new ArrayList<BlockPos>();
         for (var direction : Direction.Plane.HORIZONTAL) around.add(pos.relative(direction));
-        around.sort(Comparator.comparingDouble(next -> BlockPlacement.horizontalDistanceSqr(next, at)));
+        Float lookYaw = selectedMode().bridgeYaw(client.player);
+        if (lookYaw != null) {
+            var look = Vec3.directionFromRotation(0, lookYaw);
+            around.sort(Comparator.comparingDouble(next -> -look.x * (next.getX() - pos.getX()) - look.z * (next.getZ() - pos.getZ())));
+        } else {
+            around.sort(Comparator.comparingDouble(next -> BlockPlacement.horizontalDistanceSqr(next, at)));
+        }
         return BlockPlacement.findFirst(client, around, item, raycast.target());
     }
 
-    private Rotation adjustAim(Minecraft client, BlockPlacement.Target target, Rotation aim) {
-        var player = client.player;
-        float back = moving() ? movementYaw(player) + 180 : aim.yaw();
-        if (godbridge()) {
-            if (!moving()) back = (float) Math.floor(aim.yaw() / 90) * 90 + 45;
-            else if (player.onGround()) updateSide(player, back);
-        }
-        int[] steps = godbridge() && moving() ? (rightSide ? GODBRIDGE_RIGHT : GODBRIDGE_LEFT) : YAW_STEPS;
+    public float backYaw(LocalPlayer player, Rotation aim) {
+        return moving() ? movementYaw(player) + 180 : aim.yaw();
+    }
+
+    public Rotation stepAim(Minecraft client, BlockPlacement.Target target, float back, int[] steps,
+                            float straightPitch, float diagonalPitch, float restPitch) {
+        Rotation offset = interaction.aimOffset();
         for (int step : steps) {
-            float yaw = back + step * 45 + jitterYaw;
-            float[] run = pitchRun(client, target, player.getEyePosition(), yaw);
-            if (run == null && predictedEyes != null) run = pitchRun(client, target, predictedEyes, yaw);
+            float yaw = back + step * 45 + jitterYaw + offset.yaw();
+            float[] run = pitchRun(client, target, yaw);
             if (run == null) continue;
-            float preferred = godbridge() ? (step % 2 == 0 ? GODBRIDGE_DIAGONAL_PITCH : GODBRIDGE_STRAIGHT_PITCH)
-                    : (run[0] + run[1]) / 2;
+            float preferred = step % 2 == 0 ? diagonalPitch : straightPitch;
             float pitch = preferred >= run[0] && preferred <= run[1] ? preferred : (run[0] + run[1]) / 2;
-            rest = new Rotation(yaw, Math.clamp(pitch + jitterPitch, run[0], run[1]));
+            rest = new Rotation(yaw, Math.clamp(pitch + jitterPitch + offset.pitch(), run[0], run[1]));
             return rest;
         }
-        float pitch = rest != null ? rest.pitch() : godbridge() ? GODBRIDGE_STRAIGHT_PITCH : REST_PITCH;
-        return new Rotation(back + jitterYaw, pitch);
+        float pitch = rest != null ? rest.pitch() : restPitch;
+        return new Rotation(back + jitterYaw + offset.yaw(), pitch);
+    }
+
+    public float[] pitchRun(Minecraft client, BlockPlacement.Target target, float yaw) {
+        float[] run = pitchRun(client, target, client.player.getEyePosition(), yaw);
+        return run == null && predictedEyes != null ? pitchRun(client, target, predictedEyes, yaw) : run;
     }
 
     private float[] pitchRun(Minecraft client, BlockPlacement.Target target, Vec3 eyes, float yaw) {
@@ -285,37 +355,24 @@ public final class ScaffoldModule extends Module {
         return Float.isNaN(high) ? null : new float[]{MIN_PITCH, high};
     }
 
-    private void updateSide(LocalPlayer player, float movingYaw) {
-        double radians = Math.toRadians(movingYaw);
-        boolean right = Mth.floor(player.getX() + Math.cos(radians) * 0.5) != Mth.floor(player.getX())
-                || Mth.floor(player.getZ() + Math.sin(radians) * 0.5) != Mth.floor(player.getZ());
-        var level = player.level();
-        var ahead = BlockPos.containing(player.position().add(Vec3.directionFromRotation(0, movingYaw).scale(0.6)));
-        if (level.getBlockState(player.blockPosition().below()).isAir() && level.getBlockState(ahead.below()).isAir()) {
-            right = !right;
-        }
-        if (right != rightSide) rerollJitter();
-        rightSide = right;
-    }
-
-    private void rerollJitter() {
+    public void rerollJitter() {
         var random = ThreadLocalRandom.current();
         jitterYaw = (float) random.nextDouble(-YAW_JITTER, YAW_JITTER);
         jitterPitch = (float) random.nextDouble(-PITCH_JITTER, PITCH_JITTER);
     }
 
-    private float movementYaw(LocalPlayer player) {
+    public float movementYaw(LocalPlayer player) {
         int forward = (movement.forward() ? 1 : 0) - (movement.backward() ? 1 : 0);
         int sideways = (movement.left() ? 1 : 0) - (movement.right() ? 1 : 0);
         if (forward == 0 && sideways == 0) return player.getYRot();
         return player.getYRot() + (float) Math.toDegrees(Math.atan2(-sideways, forward));
     }
 
-    private boolean moving() {
+    public boolean moving() {
         return movement.forward() != movement.backward() || movement.left() != movement.right();
     }
 
-    private boolean nearEdge(LocalPlayer player, double extra) {
+    public boolean nearEdge(LocalPlayer player, double extra) {
         if (!player.onGround() || !moving()) return false;
         var motion = player.getDeltaMovement();
         double distance = Math.sqrt(motion.x * motion.x + motion.z * motion.z) + extra;
@@ -342,14 +399,15 @@ public final class ScaffoldModule extends Module {
                 || player.getAbilities().flying) {
             return input;
         }
+        var scaffoldMode = selectedMode();
         boolean jump = input.jump();
         boolean shift = input.shift();
         boolean blocks = BlockPlacement.placeableItem(player.getInventory()) != null;
-        if (telly() && blocks && player.onGround() && moving()) jump = true;
-        if (ninja() && nearEdge(player, NINJA_EDGE)) {
+        if (blocks && player.onGround() && moving() && scaffoldMode.autoJump(client, player)) jump = true;
+        if (scaffoldMode.edgeSneak(player)) {
             shift = true;
-        } else if (!jump && ledge.get() && nearEdge(player, EDGE_MARGIN) && !(blocks && ready(client, player))) {
-            if (godbridge() && blocks) jump = true;
+        } else if (!jump && ledge.get() && scaffoldMode.usesLedge() && nearEdge(player, EDGE_MARGIN) && !(blocks && ready(client, player))) {
+            if (scaffoldMode.ledgeJumps() && blocks) jump = true;
             else shift = true;
         }
         if (jump == input.jump() && shift == input.shift()) return input;

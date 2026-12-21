@@ -1,7 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.movement.ElytraBoostModule;
+import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
 
 import net.minecraft.client.player.LocalPlayer;
 

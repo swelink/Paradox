@@ -4,7 +4,7 @@ import cc.swelink.utils.network.GameConnection;
 import cc.swelink.Paradox;
 import cc.swelink.events.TickBoundaryEvent;
 import cc.swelink.systems.modules.combat.FakeLagModule;
-import cc.swelink.systems.modules.movement.ElytraBoostModule;
+import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
 import cc.swelink.systems.modules.movement.speed.SpeedModule;
 
 import net.minecraft.client.Minecraft;

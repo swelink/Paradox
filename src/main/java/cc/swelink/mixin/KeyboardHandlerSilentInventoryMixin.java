@@ -1,7 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.combat.AutoTotemModule;
+import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.KeyEvent;

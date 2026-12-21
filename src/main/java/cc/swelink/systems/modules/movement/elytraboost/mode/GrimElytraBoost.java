@@ -1,12 +1,8 @@
-package cc.swelink.systems.modules.movement;
+package cc.swelink.systems.modules.movement.elytraboost.mode;
 
 import cc.swelink.Paradox;
-import cc.swelink.mixin.FireworkRocketAccessor;
 import cc.swelink.settings.BooleanSetting;
-import cc.swelink.settings.IntSetting;
-import cc.swelink.settings.ModeSetting;
-import cc.swelink.systems.modules.Category;
-import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationUtils;
 
@@ -17,62 +13,44 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Locale;
-
-public final class ElytraBoostModule extends Module {
+public final class GrimElytraBoost extends ElytraBoostMode {
     private static final double MARGIN = 0.01;
-    private static final double VANILLA_ROCKET_SPEED = 1.5;
-    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Grim", "Grim", "Boost"));
-    private final IntSetting speed = addSetting(new IntSetting("Speed", 15, 1, 30) {
-        @Override
-        protected String formatValue(int value) {
-            return String.format(Locale.ROOT, "%d b/s", value * 2);
-        }
-    });
-    private final BooleanSetting hover = addSetting(new BooleanSetting("Hover", false));
+    private final BooleanSetting hover = add(new BooleanSetting("Hover", false));
     private Vec3 lastMove;
     private boolean usedItem;
     private float useYaw, usePitch;
     private Rotation steer;
     private Rotation glided;
 
-    public ElytraBoostModule() {
-        super("ElytraBoost", "Faster elytra with fireworks", Category.MOVEMENT);
-        hover.visibleWhen(this::grim);
+    public GrimElytraBoost(ElytraBoostModule module) {
+        super(module, "Grim");
     }
 
-    public void afterMove(LocalPlayer player) {
-        lastMove = isEnabled() && grim() ? player.getDeltaMovement() : null;
+    private boolean active() {
+        return module.isEnabled() && module.selected(this);
     }
 
-    @Override
-    protected void onDisable() {
+    public void reset() {
         lastMove = null;
         usedItem = false;
         steer = null;
         glided = null;
     }
 
-    private boolean grim() {
-        return mode.get().equals("Grim");
-    }
-
-    public double rocketScale(LocalPlayer player) {
-        return isEnabled() && !grim() && player.isFallFlying() ? speed.get() / 10.0 / VANILLA_ROCKET_SPEED : 1;
+    public void afterMove(LocalPlayer player) {
+        lastMove = active() ? player.getDeltaMovement() : null;
     }
 
     public Rotation boostRotation(LocalPlayer player) {
-        return isEnabled() && grim() && player.isFallFlying() ? glided : null;
+        return active() && player.isFallFlying() ? glided : null;
     }
 
-    @Override
     public void tickInput(Minecraft client) {
         steer = null;
         LocalPlayer player = client.player;
-        if (!isEnabled() || !grim() || player == null || lastMove == null || !player.isFallFlying() || !hasRocket(player)) return;
+        if (!active() || player == null || lastMove == null || !player.isFallFlying() || !ElytraBoostModule.hasRocket(player)) return;
         Rotation server = Paradox.ROTATIONS.serverRotation();
         if (usedItem) {
             steer = new Rotation(useYaw, usePitch);
@@ -87,7 +65,7 @@ public final class ElytraBoostModule extends Module {
     private static Rotation toward(Vec3 direction, Rotation server) {
         double horizontal = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
         float yaw = horizontal < 1.0E-6 ? server.yaw() : (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
-        float pitch = (float) Mth.clamp(-Math.toDegrees(Math.atan2(direction.y, horizontal)), -89, 89);
+        float pitch = (float) Math.clamp(-Math.toDegrees(Math.atan2(direction.y, horizontal)), -89, 89);
         Rotation snapped = RotationUtils.snapToSensitivity(new Rotation(yaw, pitch).nearestTo(server), server);
         if (snapped.yaw() == server.yaw() && snapped.pitch() == server.pitch()) {
             snapped = new Rotation(snapped.yaw() + (float) RotationUtils.sensitivityStep(), snapped.pitch());
@@ -106,7 +84,7 @@ public final class ElytraBoostModule extends Module {
     }
 
     public Vec3 glide(LocalPlayer player) {
-        if (!isEnabled() || !grim() || lastMove == null || !player.isFallFlying() || !hasRocket(player)) {
+        if (!active() || lastMove == null || !player.isFallFlying() || !ElytraBoostModule.hasRocket(player)) {
             glided = null;
             return null;
         }
@@ -154,7 +132,7 @@ public final class ElytraBoostModule extends Module {
         if (options.keyJump.isDown()) direction = direction.add(0, 1, 0);
         if (options.keyShift.isDown()) direction = direction.add(0, -1, 0);
         if (direction.lengthSqr() < 1.0E-6) return hover.get() ? Vec3.ZERO : null;
-        return direction.normalize().scale(speed.get() / 10.0);
+        return direction.normalize().scale(module.speed() / 10.0);
     }
 
     private static void axis(int index, double predicted, double start, double current, double last, double[] low, double[] high) {
@@ -178,13 +156,8 @@ public final class ElytraBoostModule extends Module {
             else if (wanted[i] < low[i]) scale = Math.min(scale, low[i] / wanted[i]);
         }
         if (scalable) return new Vec3(wanted[0] * scale, wanted[1] * scale, wanted[2] * scale);
-        return new Vec3(Mth.clamp(wanted[0], low[0], high[0]), Mth.clamp(wanted[1], low[1], high[1]),
-                Mth.clamp(wanted[2], low[2], high[2]));
-    }
-
-    public static boolean hasRocket(LocalPlayer player) {
-        return !player.level().getEntitiesOfClass(FireworkRocketEntity.class, player.getBoundingBox().inflate(4),
-                rocket -> ((FireworkRocketAccessor) rocket).paradox$attachedToEntity() == player && !rocket.isRemoved()).isEmpty();
+        return new Vec3(Math.clamp(wanted[0], low[0], high[0]), Math.clamp(wanted[1], low[1], high[1]),
+                Math.clamp(wanted[2], low[2], high[2]));
     }
 
     private static Vec3 glideStep(LocalPlayer player, Vec3 velocity, float yaw, float pitch) {

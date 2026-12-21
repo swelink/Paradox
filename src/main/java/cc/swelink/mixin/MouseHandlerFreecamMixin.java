@@ -1,7 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.combat.AutoTotemModule;
+import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 import cc.swelink.systems.modules.render.FreecamModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;

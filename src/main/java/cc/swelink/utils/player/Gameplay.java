@@ -1,7 +1,8 @@
 package cc.swelink.utils.player;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.combat.AutoTotemModule;
+import cc.swelink.gui.screens.ClickGuiScreen;
+import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 
 import net.minecraft.client.Minecraft;
 

@@ -1,28 +1,28 @@
-package cc.swelink.systems.modules.combat;
+package cc.swelink.systems.modules.combat.autototem;
 
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.IncomingPacketEvent;
 import cc.swelink.events.InputEvent;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.events.PacketSentEvent;
-import cc.swelink.Paradox;
 import cc.swelink.mixin.AbstractContainerScreenInvoker;
 import cc.swelink.mixin.EntityEventPacketAccessor;
 import cc.swelink.mixin.MouseHandlerAccessor;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
-import cc.swelink.settings.MillisecondsSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
-import cc.swelink.systems.modules.render.DynamicIslandModule;
+import cc.swelink.systems.modules.combat.autototem.mode.AutoTotemMode;
+import cc.swelink.systems.modules.combat.autototem.mode.NormalAutoTotem;
+import cc.swelink.systems.modules.combat.autototem.mode.TotemGuardAutoTotem;
+import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.time.GameTime;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
@@ -37,21 +37,15 @@ import net.minecraft.world.item.Items;
 
 import org.lwjgl.sdl.SDLMouse;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AutoTotemModule extends Module {
-    private static final int TOTEMGUARD_FIRST = 250;
-    private static final int TOTEMGUARD_SPREAD = 450;
-    private static final int TOTEMGUARD_DRAWS = 12;
-    private static final int TOTEMGUARD_WINDOW = 4;
-    private static final double TOTEMGUARD_DEVIATION = 80;
-    private static final double TOTEMGUARD_TRACKED = 2000;
+    private final boolean Bypass = true;
+
     private static final byte TOTEM_POP = 35;
-    private static final int POP_SETTLE_TICKS = 2;
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "TotemGuard"));
     private final BooleanSetting offhand = addSetting(new BooleanSetting("Offhand", true));
     private final BooleanSetting silent = addSetting(new BooleanSetting("Silent", false));
@@ -62,12 +56,9 @@ public final class AutoTotemModule extends Module {
             return value == 0 ? "Off" : Integer.toString(value);
         }
     }.bounded());
-    private final IntSetting delay = addSetting(new IntSetting("Delay (ms)", 100, 0, 1000));
-    private final IntSetting mouseSpeed = addSetting(new IntSetting("Mouse speed", 12, 1, 30));
-    private final MillisecondsSetting closeDelay = addSetting(new MillisecondsSetting("Close delay", 150, 0, 1000));
-    private final IntSetting candidates = addSetting(new IntSetting("Candidates", 4, 1, 9));
-    private final BooleanSetting mouseMovement = addSetting(new BooleanSetting("Mouse movement", true));
-    private final BooleanSetting lockMouse = addSetting(new BooleanSetting("Lock mouse", true));
+    private final NormalAutoTotem normal = new NormalAutoTotem(this);
+    private final TotemGuardAutoTotem totemGuard = new TotemGuardAutoTotem(this);
+    private final List<AutoTotemMode> modes = List.of(normal, totemGuard);
     private boolean arrived;
     private boolean sentSprint;
     private Input sentInput = Input.EMPTY;
@@ -79,10 +70,6 @@ public final class AutoTotemModule extends Module {
     private boolean releasedKeys;
     private boolean grimHold;
     private boolean closedThisTick;
-    private int maxTotems;
-    private int popTicks = -1;
-    private volatile long popAt;
-    private final ArrayDeque<Double> intervals = new ArrayDeque<>();
     private long wait;
     private Slot target;
     private int destination = -1;
@@ -93,19 +80,28 @@ public final class AutoTotemModule extends Module {
 
     public AutoTotemModule() {
         super("AutoTotem", "Puts a totem in offhand or slot", Category.COMBAT);
+        for (var totemMode : modes) {
+            for (var setting : totemMode.settings()) {
+                addSetting(setting);
+            }
+        }
         silentMode.visibleWhen(silent::get);
-        delay.visibleWhen(() -> !totemGuard());
-        mouseSpeed.visibleWhen(() -> !silent() && mouseMovement());
-        lockMouse.visibleWhen(() -> !silent() && mouseMovement());
-        mouseMovement.visibleWhen(() -> !totemGuard() && !silent());
-        candidates.visibleWhen(() -> !totemGuard() && !silent());
-        closeDelay.visibleWhen(() -> !totemGuard() && !grimSilent());
+    }
+
+    public boolean selected(AutoTotemMode candidate) {
+        return mode.get().equals(candidate.name());
+    }
+
+    private AutoTotemMode selectedMode() {
+        for (var totemMode : modes) {
+            if (selected(totemMode)) return totemMode;
+        }
+        return normal;
     }
 
     @Override
     public void tick(Minecraft client) {
         var player = client.player;
-        if (player != null) trackTotems(player);
         if (player == null || client.gameMode == null || !player.isAlive() || player.isSpectator()
                 || player.isCreative() || client.gameMode.isServerControlledInventory()) {
             reset(client);
@@ -115,7 +111,7 @@ public final class AutoTotemModule extends Module {
             reset(client);
             return;
         }
-        if (silentOpen && (client.gui.screen() != null || player.containerMenu != player.inventoryMenu)) {
+        if (silentOpen && (Gameplay.screen(client) != null || player.containerMenu != player.inventoryMenu)) {
             closeSilent(client);
             return;
         }
@@ -140,7 +136,7 @@ public final class AutoTotemModule extends Module {
             if (!client.getWindow().isFocused()) return;
 
             if (player.isUsingItem()) client.gameMode.releaseUsingItem(player);
-            if (silent() && client.gui.screen() == null && player.containerMenu == player.inventoryMenu) {
+            if (silent() && Gameplay.screen(client) == null && player.containerMenu == player.inventoryMenu) {
                 silentOpen = true;
                 if (!grim()) {
                     releasedKeys = true;
@@ -159,8 +155,8 @@ public final class AutoTotemModule extends Module {
             }
             destination = -1;
             target = null;
-            cursorX = client.mouseHandler.xpos();
-            cursorY = client.mouseHandler.ypos();
+            cursorX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
+            cursorY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
             clock.reset();
         }
         if (next != destination || !valid(client, target, next)) {
@@ -181,7 +177,7 @@ public final class AutoTotemModule extends Module {
         long now = GameTime.nanos();
         if (hoverStarted == 0) {
             hoverStarted = now;
-            wait = totemGuard() ? totemGuardWait() : delay.get() * 1_000_000L;
+            wait = selectedMode().hoverWait();
         }
         if (now - hoverStarted < wait) return;
         if (silentOpen && grim()) grimHold = true;
@@ -191,7 +187,7 @@ public final class AutoTotemModule extends Module {
                 ContainerInput.SWAP, player);
         clicked = true;
         swapped = now;
-        recordInterval();
+        totemGuard.recordInterval();
         if (silentOpen && grim()) closeSilent(client);
     }
 
@@ -206,12 +202,12 @@ public final class AutoTotemModule extends Module {
         double goalX = (access.paradox$leftPos() + target.x + 8) * scaleX;
         double goalY = (access.paradox$topPos() + target.y + 8) * scaleY;
         if (Double.isNaN(cursorX)) {
-            cursorX = client.mouseHandler.xpos();
-            cursorY = client.mouseHandler.ypos();
+            cursorX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
+            cursorY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
         }
         float dt = clock.nextDelta();
-        double nextX = FrameClock.approach((float) cursorX, (float) goalX, mouseSpeed.get(), dt);
-        double nextY = FrameClock.approach((float) cursorY, (float) goalY, mouseSpeed.get(), dt);
+        double nextX = FrameClock.approach((float) cursorX, (float) goalX, normal.mouseSpeed(), dt);
+        double nextY = FrameClock.approach((float) cursorY, (float) goalY, normal.mouseSpeed(), dt);
         if (Math.abs(nextX - goalX) < 0.5 && Math.abs(nextY - goalY) < 0.5) {
             nextX = goalX;
             nextY = goalY;
@@ -227,7 +223,7 @@ public final class AutoTotemModule extends Module {
     }
 
     public boolean locksMouse() {
-        return silentBusy() || isEnabled() && lockMouse.get() && mouseMovement() && screen != null && target != null
+        return silentBusy() || isEnabled() && selectedMode().lockMouse() && mouseMovement() && screen != null && target != null
                 && swapped == 0 && !Double.isNaN(cursorX);
     }
 
@@ -245,7 +241,7 @@ public final class AutoTotemModule extends Module {
     }
 
     private boolean totemGuard() {
-        return mode.get().equals("TotemGuard");
+        return selected(totemGuard);
     }
 
     private void close(Minecraft client) {
@@ -257,20 +253,20 @@ public final class AutoTotemModule extends Module {
         return silentMode.get().equals("Grim");
     }
 
-    private boolean silent() {
+    public boolean silent() {
         return silent.get();
     }
 
-    private boolean grimSilent() {
+    public boolean grimSilent() {
         return grim() && silent();
     }
 
     private boolean mouseMovement() {
-        return !totemGuard() && !silent() && mouseMovement.get();
+        return selectedMode().mouseMovement();
     }
 
     private long closeDelayNanos() {
-        return totemGuard() ? 0 : closeDelay.get() * 1_000_000L;
+        return selectedMode().closeDelayNanos();
     }
 
     private boolean active() {
@@ -286,7 +282,7 @@ public final class AutoTotemModule extends Module {
             client.getConnection().send(new ServerboundContainerClosePacket(client.player.inventoryMenu.containerId));
             if (totemGuard()) closedThisTick = true;
         }
-        boolean restore = releasedKeys && client.gui.screen() == null;
+        boolean restore = releasedKeys && Gameplay.screen(client) == null;
         reset(client);
         if (restore) KeyMapping.setAll();
     }
@@ -338,8 +334,8 @@ public final class AutoTotemModule extends Module {
         var access = (AbstractContainerScreenInvoker) screen;
         double scaleX = (double) window.getScreenWidth() / window.getGuiScaledWidth();
         double scaleY = (double) window.getScreenHeight() / window.getGuiScaledHeight();
-        double mouseX = client.mouseHandler.xpos();
-        double mouseY = client.mouseHandler.ypos();
+        double mouseX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
+        double mouseY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
         var totems = new ArrayList<Slot>();
         for (var slot : screen.getMenu().slots) {
             if (valid(client, slot, destination)) totems.add(slot);
@@ -350,66 +346,13 @@ public final class AutoTotemModule extends Module {
             double dy = (access.paradox$topPos() + slot.y + 8) * scaleY - mouseY;
             return dx * dx + dy * dy;
         }));
-        int pool = totemGuard() || silent() ? totems.size() : Math.min(candidates.get(), totems.size());
+        int pool = selectedMode().pool(totems.size());
         return totems.get(ThreadLocalRandom.current().nextInt(pool));
-    }
-
-    private long totemGuardWait() {
-        var random = ThreadLocalRandom.current();
-        long pop = popAt;
-        double elapsed = pop == 0 ? 0 : (System.nanoTime() - pop) / 1_000_000.0;
-        if (pop == 0 || elapsed > TOTEMGUARD_TRACKED || intervals.size() < TOTEMGUARD_WINDOW) {
-            return (long) (random.nextDouble(TOTEMGUARD_FIRST) * 1_000_000L);
-        }
-        double[] draws = new double[TOTEMGUARD_DRAWS];
-        for (int i = 0; i < draws.length; i++) draws[i] = elapsed + random.nextDouble(TOTEMGUARD_SPREAD);
-        Arrays.sort(draws);
-        double best = draws[0];
-        double bestDeviation = -1;
-        for (double draw : draws) {
-            double deviation = deviationWith(draw);
-            if (deviation >= TOTEMGUARD_DEVIATION) {
-                best = draw;
-                break;
-            }
-            if (deviation > bestDeviation) {
-                bestDeviation = deviation;
-                best = draw;
-            }
-        }
-        return (long) ((best - elapsed) * 1_000_000L);
-    }
-
-    private double deviationWith(double next) {
-        double sum = next;
-        for (double interval : intervals) sum += interval;
-        double mean = sum / (intervals.size() + 1);
-        double squares = (next - mean) * (next - mean);
-        for (double interval : intervals) squares += (interval - mean) * (interval - mean);
-        return Math.sqrt(squares / intervals.size());
-    }
-
-    private void recordInterval() {
-        long pop = popAt;
-        if (pop == 0) return;
-        popAt = 0;
-        double interval = (System.nanoTime() - pop) / 1_000_000.0;
-        if (interval > TOTEMGUARD_TRACKED) return;
-        intervals.addLast(interval);
-        while (intervals.size() > TOTEMGUARD_WINDOW) intervals.removeFirst();
     }
 
     private boolean still() {
         return !sentSprint && !sentInput.forward() && !sentInput.backward() && !sentInput.left() && !sentInput.right()
                 && !sentInput.jump() && !sentInput.shift();
-    }
-
-    private void trackTotems(LocalPlayer player) {
-        int totems = player.getInventory().countItem(Items.TOTEM_OF_UNDYING);
-        maxTotems = Math.max(maxTotems, totems);
-        if (popTicks < 0 || --popTicks > 0) return;
-        popTicks = -1;
-        Paradox.MODULES.get(DynamicIslandModule.class).counter("autototem", name(), totems, maxTotems, "");
     }
 
     @EventHandler
@@ -418,8 +361,7 @@ public final class AutoTotemModule extends Module {
         if (player != null && event.packet() instanceof ClientboundEntityEventPacket entityEvent
                 && entityEvent.getEventId() == TOTEM_POP
                 && ((EntityEventPacketAccessor) entityEvent).paradox$entityId() == player.getId()) {
-            popTicks = POP_SETTLE_TICKS;
-            popAt = System.nanoTime();
+            totemGuard.popped();
         }
     }
 

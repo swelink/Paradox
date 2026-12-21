@@ -11,7 +11,7 @@ import cc.swelink.settings.Setting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.combat.AutoMaceModule;
 import cc.swelink.systems.modules.combat.MaceAuraModule;
-import cc.swelink.systems.modules.movement.ElytraBoostModule;
+import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
 import cc.swelink.systems.modules.client.ClickGuiModule;

@@ -1,21 +1,28 @@
-package cc.swelink.systems.modules.player;
+package cc.swelink.systems.modules.player.multiactions;
 
-import cc.swelink.mixin.MinecraftAttackInvoker;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.systems.modules.player.multiactions.mode.CustomMultiActions;
+import cc.swelink.systems.modules.player.multiactions.mode.GrimMultiActions;
+import cc.swelink.systems.modules.player.multiactions.mode.MultiActionsMode;
 import cc.swelink.utils.player.Gameplay;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.phys.HitResult;
+
+import java.util.List;
 
 public final class MultiActionsModule extends Module {
+    private final boolean Bypass = true;
+
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Grim", "Grim", "Custom"));
     private final BooleanSetting shield = addSetting(new BooleanSetting("Shield", true));
     private final BooleanSetting eat = addSetting(new BooleanSetting("Eat", true));
+    private final GrimMultiActions grim = new GrimMultiActions(this);
+    private final List<MultiActionsMode> modes = List.of(grim, new CustomMultiActions(this));
 
     public MultiActionsModule() {
         super("MultiActions", "Hits while eating or blocking", Category.PLAYER);
@@ -29,28 +36,24 @@ public final class MultiActionsModule extends Module {
         if (!client.options.keyAttack.consumeClick()) return;
         while (client.options.keyAttack.consumeClick()) {
         }
-        if (mode.get().equals("Custom")) {
-            ((MinecraftAttackInvoker) client).paradox$attack();
-            return;
-        }
-        if (client.hitResult == null || client.hitResult.getType() != HitResult.Type.ENTITY) return;
-        attackWhileUsing(client, ((MinecraftAttackInvoker) client)::paradox$attack);
+        active().click(client);
     }
 
     public boolean attackWhileUsing(Minecraft client, Runnable attack) {
         var player = client.player;
-        if (!isEnabled() || !mode.get().equals("Grim") || player == null || !player.isUsingItem() || !applies(player)) {
-            return false;
-        }
-        var hand = player.getUsedItemHand();
-        client.gameMode.releaseUsingItem(player);
-        attack.run();
-        client.gameMode.useItem(player, hand);
-        return true;
+        if (!isEnabled() || player == null || !player.isUsingItem() || !applies(player)) return false;
+        return active().attackWhileUsing(client, attack);
     }
 
     public boolean holdsWhileAttacking(LocalPlayer player) {
-        return isEnabled() && player.isUsingItem() && applies(player) && mode.get().equals("Custom");
+        return isEnabled() && player.isUsingItem() && applies(player) && active().holdsWhileAttacking();
+    }
+
+    private MultiActionsMode active() {
+        for (var multiActionsMode : modes) {
+            if (mode.get().equals(multiActionsMode.name())) return multiActionsMode;
+        }
+        return grim;
     }
 
     private boolean applies(LocalPlayer player) {

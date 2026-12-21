@@ -7,7 +7,7 @@ import cc.swelink.settings.PercentSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
-import cc.swelink.systems.modules.player.MultiActionsModule;
+import cc.swelink.systems.modules.player.multiactions.MultiActionsModule;
 import cc.swelink.utils.combat.AimPointSettings;
 import cc.swelink.utils.combat.AttackUtils;
 import cc.swelink.utils.combat.CriticalHitTiming;

@@ -3,7 +3,7 @@ package cc.swelink.mixin;
 import cc.swelink.Paradox;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.TargetRefreshEvent;
-import cc.swelink.systems.modules.combat.AutoTotemModule;
+import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 
 import net.minecraft.client.Minecraft;
 

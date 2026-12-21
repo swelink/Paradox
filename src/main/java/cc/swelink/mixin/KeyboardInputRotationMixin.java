@@ -1,6 +1,6 @@
 package cc.swelink.mixin;
 
-import cc.swelink.systems.modules.combat.AutoTotemModule;
+import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 import cc.swelink.Paradox;
 import cc.swelink.events.InputEvent;
 import cc.swelink.systems.modules.movement.TargetStrafeModule;

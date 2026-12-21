@@ -1,0 +1,36 @@
+package cc.swelink.systems.modules.movement.elytraboost.mode;
+
+import cc.swelink.settings.Setting;
+import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class ElytraBoostMode {
+    protected final ElytraBoostModule module;
+    private final String name;
+    private final List<Setting<?>> settings = new ArrayList<>();
+
+    protected ElytraBoostMode(ElytraBoostModule module, String name) {
+        this.module = module;
+        this.name = name;
+    }
+
+    protected <T extends Setting<?>> T add(T setting) {
+        setting.visibleAlsoWhen(() -> module.selected(this));
+        settings.add(setting);
+        return setting;
+    }
+
+    public final String name() {
+        return name;
+    }
+
+    public final List<Setting<?>> settings() {
+        return List.copyOf(settings);
+    }
+
+    public double rocketScale() {
+        return 1;
+    }
+}

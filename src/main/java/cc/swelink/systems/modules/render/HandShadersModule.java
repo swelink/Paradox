@@ -2,20 +2,18 @@ package cc.swelink.systems.modules.render;
 
 import cc.swelink.renderer.HandShaderRenderer;
 import cc.swelink.settings.BooleanSetting;
-import cc.swelink.renderer.ThemeColors;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.render.GlowSettings;
-import cc.swelink.utils.render.PostEffectUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
-import net.minecraft.resources.Identifier;
 
 public final class HandShadersModule extends Module {
-    private static final long FIRE_LOOP_NANOS = 3_600_000_000_000L;
+    private final boolean Bypass = true;
+
     private final GlowSettings shader = new GlowSettings(this::addSetting, () -> true, 0);
     private final BooleanSetting thirdPerson = addSetting(new BooleanSetting("Third person", false));
-    private final BooleanSetting fire = addSetting(new BooleanSetting("Fire", false));
+    private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final HandShaderRenderer renderer = new HandShaderRenderer();
 
     public HandShadersModule() {
@@ -42,16 +40,7 @@ public final class HandShadersModule extends Module {
     }
 
     public void configure(PostChain chain) {
-        shader.configure(chain, ThemeColors.primary());
-    }
-
-    public Identifier handChain() {
-        return fire.get() ? HandShaderRenderer.FIRE_EFFECT : HandShaderRenderer.POST_EFFECT;
-    }
-
-    public void configureHands(PostChain chain) {
-        configure(chain);
-        PostEffectUtils.writeUniform(chain, "FireConfig", System.nanoTime() % FIRE_LOOP_NANOS / 1e9f, 0, 0, 0);
+        shader.configure(chain, colors.primary());
     }
 
     @Override

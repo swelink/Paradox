@@ -8,7 +8,6 @@ import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.movement.speed.mode.CustomSpeed;
 import cc.swelink.systems.modules.movement.speed.mode.GrimSpeed;
 import cc.swelink.systems.modules.movement.speed.mode.SpeedMode;
-import cc.swelink.systems.modules.movement.speed.mode.VanillaSpeed;
 import cc.swelink.utils.player.Gameplay;
 
 import net.minecraft.client.Minecraft;
@@ -20,10 +19,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class SpeedModule extends Module {
-    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Custom", "Custom", "Vanilla", "Grim"));
+    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Custom", "Custom", "Grim"));
     private final CustomSpeed custom = new CustomSpeed(this);
     private final GrimSpeed grim = new GrimSpeed(this);
-    private final List<SpeedMode> modes = List.of(custom, new VanillaSpeed(this), grim);
+    private final List<SpeedMode> modes = List.of(custom, grim);
 
     public SpeedModule() {
         super("Speed", "Makes you faster", Category.MOVEMENT);

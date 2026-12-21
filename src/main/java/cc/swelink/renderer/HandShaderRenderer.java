@@ -27,7 +27,6 @@ import java.util.function.Consumer;
 
 public final class HandShaderRenderer implements AutoCloseable {
     public static final Identifier POST_EFFECT = Paradox.id("hand_shaders");
-    public static final Identifier FIRE_EFFECT = Paradox.id("hand_fire");
     private TextureTarget mask;
     private SubmitNodeStorage heldItems = new SubmitNodeStorage();
     private boolean releaseRequested;
@@ -38,7 +37,7 @@ public final class HandShaderRenderer implements AutoCloseable {
             close();
             return;
         }
-        render(frame, output, allocator, module.handChain(), module::configureHands);
+        render(frame, output, allocator, module::configure);
     }
 
     public void render(FeatureRenderDispatcher.PreparedFrame frame, RenderTarget output,
@@ -71,7 +70,7 @@ public final class HandShaderRenderer implements AutoCloseable {
         try {
             configure.accept(chain);
             chain.process(mask, allocator);
-            mask.blitAndBlendToTexture(output.getColorTextureView(), null);
+            mask.blitAndBlendToTexture(output.getColorTextureView());
         } finally {
             RenderSystem.setProjectionMatrix(projection, projectionType);
         }

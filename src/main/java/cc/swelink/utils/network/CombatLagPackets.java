@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
@@ -44,8 +43,6 @@ public final class CombatLagPackets {
         return packet instanceof ClientboundHurtAnimationPacket hurt && hurt.id() == player.getId()
                 || packet instanceof ClientboundSetHealthPacket health && health.getHealth() < player.getHealth()
                 || packet instanceof ClientboundSetEntityMotionPacket motion && motion.id() == player.getId()
-                && motion.movement().lengthSqr() > 0
-                || packet instanceof ClientboundExplodePacket explosion
-                && explosion.playerKnockback().filter(knockback -> knockback.lengthSqr() > 0).isPresent();
+                && motion.movement().lengthSqr() > 0;
     }
 }

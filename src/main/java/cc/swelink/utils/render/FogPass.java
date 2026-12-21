@@ -7,6 +7,7 @@ import cc.swelink.systems.modules.render.FogModule;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -76,7 +77,7 @@ public final class FogPass {
         deferredPhases.clear();
         deferredContext = null;
         var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Paradox custom geometry after fog", target.getColorTextureView(), Optional.empty(),
+                () -> "Paradox custom geometry after fog", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(),
                 target.getDepthTextureView(), OptionalDouble.empty());
         try {
             RenderSystem.bindDefaultUniforms(pass);
@@ -131,7 +132,7 @@ public final class FogPass {
             translucentPending = true;
         }
         var reopened = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Paradox translucent after ambience", splitTarget.getColorTextureView(), Optional.empty(),
+                () -> "Paradox translucent after ambience", RenderPassLayouts.COLOR_DEPTH, splitTarget.getColorTextureView(), Optional.empty(),
                 splitTarget.getDepthTextureView(), OptionalDouble.empty());
         RenderSystem.bindDefaultUniforms(reopened);
         split.target(reopened);

@@ -9,11 +9,10 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -33,7 +32,7 @@ public final class TargetEspRenderer {
     private static final int HURT_COLOR = 0xFFFF5252;
     private static final Identifier CROSSHAIR = Paradox.id("icons/hud/crosshair.png");
     private static final RenderType CROSSHAIR_RENDER_TYPE = RenderType.create("paradox_target_crosshair",
-            RenderSetup.builder(RenderPipeline.builder()
+            RenderSetup.nonOitBuilder(RenderPipeline.builder()
                     .withLocation(Paradox.id("pipeline/target_crosshair"))
                     .withVertexShader(Identifier.withDefaultNamespace("core/position_tex_color"))
                     .withFragmentShader(Paradox.id("core/target_crosshair"))
@@ -47,14 +46,14 @@ public final class TargetEspRenderer {
                     .withTexture("Sampler0", CROSSHAIR,
                             () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)).createRenderSetup());
     private static final RenderType GHOST = RenderType.create("paradox_target_ghost",
-            RenderSetup.builder(RenderPipeline.builder(RenderPipelines.LIGHTNING_SNIPPET)
+            RenderSetup.nonOitBuilder(RenderPipeline.builder(Pipelines.LIGHTNING_SNIPPET)
                     .withLocation(Paradox.id("pipeline/target_ghost"))
                     .withDepthStencilState(Optional.empty()).withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING)).build()).createRenderSetup());
     private static final int RINGS = 4;
     private static final int SEGMENTS = 16;
     private static final RenderType RING = RenderType.create("paradox_target_ring",
-            RenderSetup.builder(RenderPipeline.builder(RenderPipelines.LIGHTNING_SNIPPET)
+            RenderSetup.nonOitBuilder(RenderPipeline.builder(Pipelines.LIGHTNING_SNIPPET)
                     .withLocation(Paradox.id("pipeline/target_ring"))
                     .withDepthStencilState(Optional.empty()).withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build()).createRenderSetup());

@@ -10,10 +10,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -34,17 +33,17 @@ import java.util.Optional;
 
 public final class CombatLagRenderer {
     private static final RenderType BOX = RenderType.create("paradox_combat_lag_box",
-            RenderSetup.builder(RenderPipeline.builder(RenderPipelines.LIGHTNING_SNIPPET)
+            RenderSetup.nonOitBuilder(RenderPipeline.builder(Pipelines.LIGHTNING_SNIPPET)
                     .withLocation(Paradox.id("pipeline/combat_lag_box"))
                     .withDepthStencilState(Optional.empty()).withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build()).createRenderSetup());
-    private static final RenderPipeline GHOST = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+    private static final RenderPipeline GHOST = RenderPipeline.builder(Pipelines.ENTITY_SNIPPET)
             .withLocation(Paradox.id("pipeline/combat_lag_ghost"))
             .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
             .withShaderDefine("ALPHA_CUTOUT", 0.1F)
             .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
-    private static final RenderPipeline FLAT_GHOST = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+    private static final RenderPipeline FLAT_GHOST = RenderPipeline.builder(Pipelines.ENTITY_SNIPPET)
             .withLocation(Paradox.id("pipeline/flat_ghost"))
             .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
             .withShaderDefine("ALPHA_CUTOUT", 0.1F)
@@ -52,13 +51,13 @@ public final class CombatLagRenderer {
             .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
     private static final Map<Identifier, RenderType> GHOST_TYPES = new HashMap<>();
-    private static final RenderPipeline FLAT_GHOST_DEPTH = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+    private static final RenderPipeline FLAT_GHOST_DEPTH = RenderPipeline.builder(Pipelines.ENTITY_SNIPPET)
             .withLocation(Paradox.id("pipeline/flat_ghost_depth"))
             .withFragmentShader(Paradox.id("core/combat_lag_ghost"))
             .withShaderDefine("ALPHA_CUTOUT", 0.1F)
             .withShaderDefine("FLAT")
             .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, 0)).build();
+            .withColorTargetState(new ColorTargetState(Optional.empty(), 0)).build();
     private static final Map<Identifier, RenderType> FLAT_GHOST_TYPES = new HashMap<>();
     private static final Map<Identifier, RenderType> FLAT_GHOST_DEPTH_TYPES = new HashMap<>();
     public static final int GHOST_COLOR = ARGB.white(191);
@@ -156,16 +155,16 @@ public final class CombatLagRenderer {
 
     public static RenderType flatGhostDepthType(Identifier texture) {
         return FLAT_GHOST_DEPTH_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_flat_ghost_depth",
-                RenderSetup.builder(FLAT_GHOST_DEPTH).withTexture("Sampler0", id).useLightmap().useOverlay().createRenderSetup()));
+                RenderSetup.nonOitBuilder(FLAT_GHOST_DEPTH).withTexture("Sampler0", id).useLightmap().useOverlay().createRenderSetup()));
     }
 
     public static RenderType ghostType(Identifier texture) {
         if (flatGhost) {
             return FLAT_GHOST_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_flat_ghost",
-                    RenderSetup.builder(FLAT_GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
+                    RenderSetup.nonOitBuilder(FLAT_GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
         }
         return GHOST_TYPES.computeIfAbsent(texture, id -> RenderType.create("paradox_combat_lag_ghost",
-                RenderSetup.builder(GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
+                RenderSetup.nonOitBuilder(GHOST).withTexture("Sampler0", id).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
     }
 
     public static void drawBox(AABB box, int fill, PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {

@@ -16,10 +16,10 @@ import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.hud.HudPlacement;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -165,8 +165,8 @@ public final class EffectsModule extends Module implements PlacedHudElement {
                             pose.translate(-ICON_SIZE / 2, -ICON_SIZE / 2);
                         }
                         try {
-                            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(row.effect().getEffect()),
-                                    0, 0, (int) ICON_SIZE, (int) ICON_SIZE, Math.round(opacity * reveal * 255) << 24 | 0xFFFFFF);
+                            graphics.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(row.effect().getEffect()),
+                                    0, 0, (int) ICON_SIZE, (int) ICON_SIZE, Math.round(renderer.opacity() * 255) << 24 | 0xFFFFFF);
                         } finally {
                             pose.popMatrix();
                         }

@@ -16,7 +16,7 @@
   },
   "passes": [
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_body",
       "inputs": [
         {
@@ -27,7 +27,7 @@
       "output": "esp_body"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/vanilla_body",
       "inputs": [
         {
@@ -38,7 +38,7 @@
       "output": "vanilla_body"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/entity_sobel",
       "inputs": [
         {
@@ -49,7 +49,7 @@
       "output": "vanilla_a"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/entity_outline_box_blur",
       "inputs": [
         {
@@ -78,7 +78,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/entity_outline_box_blur",
       "inputs": [
         {
@@ -107,7 +107,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/glow_mask",
       "inputs": [
         {
@@ -118,7 +118,7 @@
       "output": "glow_mask"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_glow_scale",
       "inputs": [
         {
@@ -129,7 +129,7 @@
       "output": "glow_scale_half"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/glow_dilate",
       "inputs": [
         {
@@ -170,7 +170,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/glow_dilate",
       "inputs": [
         {
@@ -211,7 +211,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
@@ -393,7 +393,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
@@ -575,7 +575,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
@@ -757,7 +757,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_glow_blur",
       "inputs": [
         {
@@ -939,7 +939,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/glow",
       "inputs": [
         {
@@ -981,7 +981,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/esp_merge",
       "inputs": [
         {

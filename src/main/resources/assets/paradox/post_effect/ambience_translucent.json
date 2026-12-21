@@ -8,7 +8,7 @@
   },
   "passes": [
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/ambience_cloud",
       "inputs": [
         {
@@ -123,7 +123,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/ambience",
       "inputs": [
         {
@@ -241,7 +241,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/ambience_blur",
       "inputs": [
         {
@@ -336,7 +336,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/ambience_blur",
       "inputs": [
         {
@@ -431,7 +431,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "paradox:post/ambience_final",
       "inputs": [
         {
@@ -518,7 +518,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/blit",
       "inputs": [
         {

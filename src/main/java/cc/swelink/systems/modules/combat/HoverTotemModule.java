@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Items;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class HoverTotemModule extends Module {
     private final BooleanSetting offhand = addSetting(new BooleanSetting("Offhand", true));
@@ -40,14 +41,13 @@ public final class HoverTotemModule extends Module {
                 || !client.getWindow().isFocused() || SlotSelection.isOwned()
                 || !(client.gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || screen.getMenu() != player.containerMenu || !screen.getMenu().getCarried().isEmpty()
-                || client.mouseHandler.isLeftPressed() || client.mouseHandler.isRightPressed()) {
+                || (SDLMouse.SDL_GetMouseState(null, null) & (SDLMouse.SDL_BUTTON_LMASK | SDLMouse.SDL_BUTTON_RMASK)) != 0) {
             resetHover();
             return;
         }
 
-        var slot = ((AbstractContainerScreenInvoker) screen).paradox$getHoveredSlot(
-                client.mouseHandler.getScaledXPos(client.getWindow()),
-                client.mouseHandler.getScaledYPos(client.getWindow()));
+        var hovered = ((AbstractContainerScreenInvoker) screen).paradox$getHoveredSlot();
+        var slot = hovered == null ? null : hovered.slot();
         var inventory = player.getInventory();
         if (slot == null || slot.container != inventory || slot.getContainerSlot() < 0
                 || slot.getContainerSlot() >= Inventory.INVENTORY_SIZE || !slot.isActive()

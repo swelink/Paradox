@@ -24,19 +24,26 @@ public abstract class LevelRendererFogMixin {
     }
 
     @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", target =
-            "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+            "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
     private void paradox$splitForAmbience(LevelRenderer renderer, ChunkSectionsToRender sections,
-                                          FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass,
+                                          ChunkSectionsToRender.ImprovedFogTextures fog,
+                                          FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass, boolean sky,
                                           Operation<Void> original, @Local RenderTarget target) {
         if (!FogPass.wantsAmbience()) {
-            original.call(renderer, sections, frame, pass);
+            original.call(renderer, sections, fog, frame, pass, sky);
             return;
         }
         try {
-            original.call(renderer, sections, frame, FogPass.beginSplit(pass, target));
-        } finally {
-            FogPass.endSplit(pass);
+            original.call(renderer, sections, fog, frame, FogPass.beginSplit(pass, target), sky);
+        } catch (Throwable failure) {
+            try {
+                FogPass.endSplit(pass);
+            } catch (RuntimeException closing) {
+                failure.addSuppressed(closing);
+            }
+            throw failure;
         }
+        FogPass.endSplit(pass);
     }
 
     @WrapOperation(method = "executeClassicTransparency", at = @At(value = "INVOKE", target =

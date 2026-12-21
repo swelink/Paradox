@@ -45,8 +45,8 @@ public abstract class ChatScreenModuleListMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void paradox$renderHudOverlay(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        paradox$overlay().extractRenderState(graphics, mouseX, mouseY, partialTick);
+    private void paradox$renderHudOverlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        paradox$overlay().extractRenderState(graphics);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

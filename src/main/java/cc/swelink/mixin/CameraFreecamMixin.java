@@ -23,7 +23,7 @@ public abstract class CameraFreecamMixin {
     protected abstract void setRotation(float yaw, float pitch);
 
     @Inject(method = "update", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/Camera;calculateFov(F)F"))
+            target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V", shift = At.Shift.AFTER))
     private void paradox$freecam(DeltaTracker tracker, CallbackInfo ci) {
         var module = Paradox.MODULES.get(FreecamModule.class);
         if (!module.active()) return;

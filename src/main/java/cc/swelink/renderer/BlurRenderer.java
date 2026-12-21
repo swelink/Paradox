@@ -10,16 +10,17 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.resources.Identifier;
@@ -99,12 +100,12 @@ public final class BlurRenderer implements AutoCloseable {
     }
 
     private void roundedSurface(Renderer2D renderer, float x, float y, float width, float height,
-                                float radius, int downsample, int passes, int tint, RenderPipeline pipeline) {
+                                float radius, int downsample, int passes, int tint, GuiPipeline pipeline) {
         roundedSurface(renderer, x, y, width, height, radius, downsample, passes, tint, pipeline, 0, 0, 0);
     }
 
     private void roundedSurface(Renderer2D renderer, float x, float y, float width, float height,
-                                float radius, int downsample, int passes, int tint, RenderPipeline pipeline,
+                                float radius, int downsample, int passes, int tint, GuiPipeline pipeline,
                                 float solidWidth, int solidColor, int edges) {
         if (!Renderer2D.drawable(x, y, width, height) || (tint >>> 24) == 0) {
             return;
@@ -186,7 +187,33 @@ public final class BlurRenderer implements AutoCloseable {
         float v0 = 1 - y / renderer.graphics.guiHeight();
         float u1 = (x + width) / renderer.graphics.guiWidth();
         float v1 = 1 - (y + height) / renderer.graphics.guiHeight();
-        renderer.submitDeferred(RenderPipelines.GUI_TEXTURED, () -> textureSetup(request), x, y, width, height, (vertices, pose) -> {
+        renderer.submitDeferred(GuiPipeline.TEXTURED, () -> textureSetup(request), x, y, width, height, (vertices, pose) -> {
+            vertices.addVertexWith2DPose(pose, x, y).setUv(u0, v0).setColor(tint);
+            vertices.addVertexWith2DPose(pose, x, y + height).setUv(u0, v1).setColor(tint);
+            vertices.addVertexWith2DPose(pose, x + width, y + height).setUv(u1, v1).setColor(tint);
+            vertices.addVertexWith2DPose(pose, x + width, y).setUv(u1, v0).setColor(tint);
+        });
+    }
+
+    public static synchronized Supplier<GpuTextureView> snapshot(GuiGraphicsExtractor graphics, int downsample, int passes) {
+        endGroup(graphics);
+        Request request = mark(graphics, downsample, passes);
+        endGroup(graphics);
+        return () -> request.result;
+    }
+
+    public synchronized void contentBlur(Renderer2D renderer, float x, float y, float width, float height,
+                                         Supplier<GpuTextureView> background, Supplier<GpuTextureView> blurredBackground,
+                                         Supplier<GpuTextureView> blurredScene, int tint) {
+        float u0 = x / renderer.graphics.guiWidth();
+        float v0 = 1 - y / renderer.graphics.guiHeight();
+        float u1 = (x + width) / renderer.graphics.guiWidth();
+        float v1 = 1 - (y + height) / renderer.graphics.guiHeight();
+        var samplers = RenderSystem.getSamplerCache();
+        Supplier<TextureSetup> texture = () -> new TextureSetup(background.get(), blurredBackground.get(), blurredScene.get(),
+                samplers.getClampToEdge(FilterMode.NEAREST), samplers.getClampToEdge(FilterMode.LINEAR),
+                samplers.getClampToEdge(FilterMode.LINEAR));
+        renderer.submitDeferred(Pipelines.CONTENT_BLUR, texture, x, y, width, height, (vertices, pose) -> {
             vertices.addVertexWith2DPose(pose, x, y).setUv(u0, v0).setColor(tint);
             vertices.addVertexWith2DPose(pose, x, y + height).setUv(u0, v1).setColor(tint);
             vertices.addVertexWith2DPose(pose, x + width, y + height).setUv(u1, v1).setColor(tint);
@@ -291,8 +318,9 @@ public final class BlurRenderer implements AutoCloseable {
 
     private static void pass(RenderPipeline pipeline, GpuTextureView input, TextureTarget output) {
         var encoder = RenderSystem.getDevice().createCommandEncoder();
-        try (var pass = encoder.createRenderPass(() -> "Paradox backdrop blur", output.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        try (var pass = encoder.createRenderPass(() -> "Paradox backdrop blur", RenderPassLayouts.COLOR_ONLY,
+                output.getColorTextureView(), Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0)));
             pass.setUniform("Sampler0", input, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.draw(3, 1, 0, 0);
         }
@@ -300,10 +328,10 @@ public final class BlurRenderer implements AutoCloseable {
 
     private static RenderPipeline pipeline(String name) {
         return RenderPipeline.builder().withLocation(Paradox.id("pipeline/" + name))
-                .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                 .withFragmentShader(Paradox.id("core/" + name))
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .withCull(false).withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, 15)).build();
+                .withCull(false).withColorTargetState(new ColorTargetState(Optional.empty(), 15)).build();
     }
 
     @Override
@@ -345,7 +373,7 @@ public final class BlurRenderer implements AutoCloseable {
 
     private record Marker(Request request, ScreenRectangle bounds) implements GuiElementRenderState {
         @Override
-        public RenderPipeline pipeline() {
+        public GuiPipeline pipeline() {
             return Pipelines.GUI_BLUR_MARKER;
         }
 

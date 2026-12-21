@@ -7,8 +7,8 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 
@@ -102,63 +102,17 @@ public final class CapeTexture {
             NativeImage sheet = NativeImage.read(input);
             var image = new NativeImage(WIDTH, HEIGHT, false);
             image.fillRect(0, 0, WIDTH, HEIGHT, CLIP_BACKGROUND);
-            ClientAsset.Texture asset = register(id, image);
-            var texture = (DynamicTexture) Minecraft.getInstance().getTextureManager().getTexture(id);
-            return new Clip(asset, texture, sheet, columns, frames);
+            var texture = register(id, image, FilterMode.LINEAR);
+            return new Clip(new ClientAsset.ResourceTexture(id, id), texture, image, sheet, columns, frames);
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
     }
 
-    private static ClientAsset.Texture register(Identifier id, NativeImage image) {
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image) {
-            {
-                sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            }
-        });
-        return new ClientAsset.ResourceTexture(id, id);
-    }
-
-    static int[] paint(Theme theme, int[] logo) {
-        int[] pixels = new int[PAINT_WIDTH * PAINT_HEIGHT];
-        Arrays.fill(pixels, theme.header);
-        paintFace(pixels, 1, 1, 10, 16, theme, logo);
-        for (int y = 0; y < 16 * PAINT_SCALE; y++) {
-            int row = (y + PAINT_SCALE) * PAINT_WIDTH;
-            System.arraycopy(pixels, row + PAINT_SCALE, pixels, row + 12 * PAINT_SCALE, 10 * PAINT_SCALE);
-        }
-        return pixels;
-    }
-
-    private static void paintFace(int[] pixels, int faceX, int faceY, int faceWidth, int faceHeight,
-                                  Theme theme, int[] logo) {
-        int width = faceWidth * PAINT_SCALE;
-        int height = faceHeight * PAINT_SCALE;
-        float[] mark = new float[width * height];
-        float logoWidth = width * LOGO_FILL;
-        float logoHeight = logoWidth * LOGO_HEIGHT / LOGO_WIDTH;
-        drawLogo(mark, width, height, logo, (width - logoWidth) / 2, (height - logoHeight) / 2, logoWidth, logoHeight);
-        int paddedWidth = width + GLOW_PADDING * 2;
-        int paddedHeight = height + GLOW_PADDING * 2;
-        float[] outside = new float[paddedWidth * paddedHeight];
-        Arrays.fill(outside, 1);
-        for (int y = 0; y < height; y++) {
-            Arrays.fill(outside, GLOW_PADDING + (y + GLOW_PADDING) * paddedWidth,
-                    GLOW_PADDING + width + (y + GLOW_PADDING) * paddedWidth, 0);
-        }
-        float[] glow = blur(outside, paddedWidth, paddedHeight, GLOW_RADIUS);
-        float[] line = blur(outside, paddedWidth, paddedHeight, RIM_RADIUS);
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int padded = x + GLOW_PADDING + (y + GLOW_PADDING) * paddedWidth;
-                float rim = Math.clamp((line[padded] - 0.14f) / 0.1f, 0, 1);
-                float accent = Math.min(1, Math.max(rim, glow[padded] * GLOW_STRENGTH));
-                int wave = ThemeColors.wave(theme.primary, theme.secondary, x * 80f / width, 0);
-                int base = ARGB.opaque(ARGB.srgbLerp(accent, theme.header, wave));
-                int color = ARGB.opaque(ARGB.srgbLerp(mark[x + y * width], base, wave));
-                pixels[(faceX * PAINT_SCALE + x) + (faceY * PAINT_SCALE + y) * PAINT_WIDTH] = color;
-            }
-        }
+    public static TextureResources register(Identifier id, NativeImage image, FilterMode filter) {
+        var texture = TextureResources.from2dImage(id::toString, image, RenderSystem.getSamplerCache().getClampToEdge(filter));
+        Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        return texture;
     }
 
     private static void drawLogo(float[] mask, int width, int height, int[] logo, float left, float top,
@@ -232,13 +186,20 @@ public final class CapeTexture {
         return half;
     }
 
-    private static final class MippedTexture extends AbstractTexture {
+    private static final class MippedTexture {
+        private final GpuTexture texture;
+
         private MippedTexture(Identifier id, int[] pixels, int width, int height) {
             var device = RenderSystem.getDevice();
             texture = device.createTexture(id::toString, TEXTURE_USAGE, GpuFormat.RGBA8_UNORM, width, height, 1, MIP_LEVELS);
-            textureView = device.createTextureView(texture);
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true);
-            var encoder = device.createCommandEncoder();
+            var resources = new TextureResources(texture, device.createTextureView(texture),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true));
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(resources));
+            upload(pixels, 0, 0, width, height);
+        }
+
+        private void upload(int[] pixels, int left, int top, int width, int height) {
+            var encoder = RenderSystem.getDevice().createCommandEncoder();
             for (int level = 0; level < MIP_LEVELS; level++) {
                 try (var image = new NativeImage(width, height, false)) {
                     for (int y = 0; y < height; y++) {
@@ -246,7 +207,7 @@ public final class CapeTexture {
                             image.setPixel(x, y, pixels[x + y * width]);
                         }
                     }
-                    encoder.writeToTexture(texture, image, level, 0, 0, 0);
+                    image.writeToGpuTexture(encoder, texture, level, 0, left >> level, top >> level);
                 }
                 pixels = halve(pixels, width, height);
                 width /= 2;
@@ -258,14 +219,15 @@ public final class CapeTexture {
     private static final class Clip {
         private static final int BLEND_STEPS = 32;
         private final ClientAsset.Texture asset;
-        private final DynamicTexture texture;
+        private final TextureResources texture;
+        private final NativeImage target;
         private final int[] sheet;
         private final int sheetWidth;
         private final int columns;
         private final int frames;
         private int shown = -1;
 
-        private Clip(ClientAsset.Texture asset, DynamicTexture texture, NativeImage sheet, int columns, int frames) {
+        private Clip(ClientAsset.Texture asset, TextureResources texture, NativeImage target, NativeImage sheet, int columns, int frames) {
             this.asset = asset;
             this.texture = texture;
             this.sheet = sheet.getPixels();
@@ -296,7 +258,7 @@ public final class CapeTexture {
                     target.setPixel(12 * SCALE + x, SCALE + y, color);
                 }
             }
-            texture.upload();
+            target.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
         }
 
         private static int blend(int from, int to, int mix) {

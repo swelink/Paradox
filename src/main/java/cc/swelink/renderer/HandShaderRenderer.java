@@ -8,6 +8,7 @@ import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -60,7 +61,7 @@ public final class HandShaderRenderer implements AutoCloseable {
         }
         ensureTarget(output.width, output.height);
         var encoder = RenderSystem.getDevice().createCommandEncoder();
-        try (var pass = encoder.createRenderPass(() -> "Paradox hand shader mask", mask.getColorTextureView(),
+        try (var pass = encoder.createRenderPass(() -> "Paradox hand shader mask", RenderPassLayouts.COLOR_DEPTH, mask.getColorTextureView(),
                 Optional.of(new Vector4f()), mask.getDepthTextureView(), OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE))) {
             RenderSystem.bindDefaultUniforms(pass);
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);

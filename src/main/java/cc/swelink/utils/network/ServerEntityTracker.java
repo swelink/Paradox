@@ -130,10 +130,24 @@ public final class ServerEntityTracker {
                 shownHead += Mth.wrapDegrees(headYaw - shownHead) / headSteps;
                 headSteps--;
             }
-            float distance = (float) Math.hypot(shown.x - shownOld.x, shown.z - shownOld.z);
-            if (distance > 0.01f) body += Mth.wrapDegrees(shownHead - body) * 0.3f;
-            body = shownHead - Mth.clamp(Mth.wrapDegrees(shownHead - body), -50, 50);
-            walk.update(Math.min(distance * 4, 1), 0.4f, 1);
+            double dx = shown.x - shownOld.x;
+            double dz = shown.z - shownOld.z;
+            turnBody(dx, dz);
+            walk.update(Math.min((float) Math.hypot(dx, dz) * 4, 1), 0.4f, 1);
+        }
+
+        private void turnBody(double dx, double dz) {
+            float target = body;
+            if (dx * dx + dz * dz > MOVING_SQR) {
+                float moveYaw = (float) Mth.atan2(dz, dx) * Mth.RAD_TO_DEG - 90;
+                float away = Math.abs(Mth.wrapDegrees(shownYRot) - moveYaw);
+                target = away > 95 && away < 265 ? moveYaw - 180 : moveYaw;
+            }
+            if (living != null && living.getSwingAnimation(1) > 0) target = shownYRot;
+            body += Mth.wrapDegrees(target - body) * BODY_TURN;
+            float max = living != null && living.isBlocking() ? BLOCKING_HEAD_TURN : MAX_HEAD_TURN;
+            float head = Mth.wrapDegrees(shownYRot - body);
+            if (Math.abs(head) > max) body += head - Math.signum(head) * max;
         }
 
         private void moved() {

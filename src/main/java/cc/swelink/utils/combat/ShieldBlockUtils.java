@@ -40,7 +40,7 @@ public final class ShieldBlockUtils {
                 horizontalAngle(serverPosition != null ? serverPosition : latestPosition(target),
                         ShieldStates.INSTANCE.headYaw(target), attacker.position()));
         float damage = (float) Math.max(1, attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
-        return blocking.resolveBlockedDamage(source, damage, Math.max(0, angle - ANGLE_MARGIN)) > 0;
+        return blocking.resolveBlockedDamage(source, damage, Math.max(0, angle - ANGLE_MARGIN)).isPresent();
     }
 
     private static Vec3 latestPosition(Player target) {

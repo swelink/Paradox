@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -49,7 +49,7 @@ public final class GlowParticles {
             this.title = title;
             Identifier id = Paradox.id("icons/hud/" + name().toLowerCase() + ".png");
             renderType = RenderType.create("paradox_glow_" + name().toLowerCase(),
-                    RenderSetup.builder(RenderPipeline.builder()
+                    RenderSetup.nonOitBuilder(RenderPipeline.builder()
                             .withLocation(Paradox.id("pipeline/glow_" + name().toLowerCase()))
                             .withVertexShader(Identifier.withDefaultNamespace("core/position_tex_color"))
                             .withFragmentShader(Paradox.id("core/target_crosshair"))

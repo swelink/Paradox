@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,14 +33,14 @@ public abstract class FirstPersonSwingAnimationsMixin {
     }
 
     @WrapOperation(method = "submitArmWithItem", at = @At(value = "INVOKE", target =
-            "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V",
-            ordinal = 2))
-    private void paradox$swipeSwing(FirstPersonHandsAndItemsRenderer renderer, float progress, PoseStack pose,
-                                 int direction, HumanoidArm arm, Operation<Void> original,
-                                 @Local(argsOnly = true) InteractionHand hand,
+            "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;applyItemSwingAnimation(Lnet/minecraft/world/InteractionHand;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/LivingEntity$SwingDescription;ILnet/minecraft/world/entity/HumanoidArm;)V",
+            ordinal = 1))
+    private void paradox$swipeSwing(FirstPersonHandsAndItemsRenderer renderer, InteractionHand swingHand, float progress,
+                                 PoseStack pose, LivingEntity.SwingDescription swing, int direction, HumanoidArm arm,
+                                 Operation<Void> original, @Local(argsOnly = true) InteractionHand hand,
                                  @Local(argsOnly = true) ItemStack item) {
         if (!Paradox.MODULES.get(SwingAnimationsModule.class).customizes(hand, item)) {
-            original.call(renderer, progress, pose, direction, arm);
+            original.call(renderer, swingHand, progress, pose, swing, direction, arm);
         }
     }
 }

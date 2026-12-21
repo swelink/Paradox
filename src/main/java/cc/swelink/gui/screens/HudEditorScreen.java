@@ -83,11 +83,14 @@ public final class HudEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         boolean overPanel = panelDragging || hudPanel.contains(mouseX, mouseY);
-        overlay.extractRenderState(graphics, overPanel ? -1 : mouseX, overPanel ? -1 : mouseY, partialTick);
+        if (overPanel) graphics.extractWithoutMouse(() -> overlay.extractRenderState(graphics));
+        else overlay.extractRenderState(graphics);
         graphics.nextStratum();
-        hudPanel.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        hudPanel.extractRenderState(graphics);
     }
 
     @Override

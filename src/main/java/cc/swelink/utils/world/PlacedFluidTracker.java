@@ -41,6 +41,6 @@ public final class PlacedFluidTracker {
 
     private boolean matches(BlockPos position, Fluid fluid) {
         var current = level.getFluidState(position);
-        return current.isSource() && current.getType().isSame(fluid);
+        return current.isSourceOfType(fluid);
     }
 }

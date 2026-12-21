@@ -241,21 +241,34 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        Screen behind = screenBehind();
-        if (behind != null) {
-            behind.extractBackground(graphics, -1, -1, partialTick);
-            graphics.nextStratum();
-            behind.extractRenderState(graphics, -1, -1, partialTick);
-        } else if (minecraft.level == null) {
-            extractPanorama(graphics, partialTick);
-        }
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        if (!extractBehind(graphics, screenBehind()) && minecraft.level == null) extractPanorama(graphics);
     }
 
     private Screen screenBehind() {
-        Screen behind = cleanViewBackground;
-        return behind == null || behind == this || behind instanceof ClickGuiScreen || behind instanceof HudEditorScreen
-                ? null : behind;
+        return behind(cleanViewBackground);
+    }
+
+    static Screen behind(Screen screen) {
+        return screen instanceof ClickGuiScreen || screen instanceof HudEditorScreen ? null : screen;
+    }
+
+    static void fitBehind(Screen behind, int width, int height) {
+        if (behind != null && (behind.width != width || behind.height != height)) behind.resize(width, height);
+    }
+
+    static boolean extractBehind(GuiGraphicsExtractor graphics, Screen behind) {
+        if (behind == null) return false;
+        graphics.extractWithoutMouse(() -> {
+            behind.extractBackground(graphics);
+            graphics.nextStratum();
+            behind.extractRenderState(graphics);
+        });
+        return true;
+    }
+
+    private ModeSetting animation() {
+        return Paradox.MODULES.get(ClickGuiModule.class).animation();
     }
 
     private float windowZoom() {
@@ -267,7 +280,9 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         deltaTime = clock.nextDelta();
         float oldWidth = screenWidth();
         float oldHeight = screenHeight();
@@ -1542,6 +1557,20 @@ public class ClickGuiScreen extends Screen {
         closing = true;
         releaseDrags();
         if (owner != null) owner.setEnabled(false);
+        if (afterClose == null && returnTo == null && !overlay && minecraft.gui.screen() == this) detach();
+    }
+
+    private void detach() {
+        detached = true;
+        minecraft.gui.setScreen(null);
+    }
+
+    public void extractDetached(GuiGraphicsExtractor graphics) {
+        if (!detached) return;
+        extractRenderState(graphics);
+        if (windowPop.value() > CLOSED) return;
+        detached = false;
+        resetClosed();
     }
 
     @Override

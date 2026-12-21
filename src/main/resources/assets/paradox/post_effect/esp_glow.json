@@ -991,6 +991,10 @@
         {
           "sampler_name": "Vanilla",
           "target": "vanilla_a"
+        },
+        {
+          "sampler_name": "VanillaBody",
+          "target": "vanilla_body"
         }
       ],
       "output": "minecraft:entity_outline"

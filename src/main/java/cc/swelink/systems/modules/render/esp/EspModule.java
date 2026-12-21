@@ -72,7 +72,7 @@ public final class EspModule extends Module {
         var client = Minecraft.getInstance();
         if (!(entity instanceof Player player) || client.player == null || client.level == null
                 || !player.isAlive() || player.isSpectator() || player.level() != client.level
-                || player.isInvisible() && !invisible.get() || Targets.bot(player)) {
+                || player.isInvisible() && !invisible.get() || Targets.bot(player) || Paradox.FRIENDS.isFriend(player)) {
             return false;
         }
         if (player == client.player && !self.get()

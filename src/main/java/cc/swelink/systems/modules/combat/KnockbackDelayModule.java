@@ -39,6 +39,7 @@ public final class KnockbackDelayModule extends Module {
     private final MillisecondsSetting releaseTime = addSetting(new MillisecondsSetting("Release time", 300, 0, 2000));
     private final MillisecondsSetting cooldown = addSetting(new MillisecondsSetting("Cooldown", 500, 0, 5000));
     private final BooleanSetting showGhost = addSetting(new BooleanSetting("Show ghost", true));
+    private final ModeSetting ghostMode = addSetting(new ModeSetting("Ghost mode", "Ghost", "Ghost", "Box"));
     private final ServerEntityTracker tracker = new ServerEntityTracker(entity -> entity instanceof Player player
             && player != Minecraft.getInstance().player);
     private final IncomingPacketDelay packets = new IncomingPacketDelay(this::reset,
@@ -51,6 +52,11 @@ public final class KnockbackDelayModule extends Module {
     public KnockbackDelayModule() {
         super("KBDelay", "Delays knockback", Category.COMBAT);
         range.visibleWhen(() -> mode.get().equals("Range"));
+        ghostMode.visibleWhen(showGhost::get);
+    }
+
+    public boolean ghostBox() {
+        return ghostMode.get().equals("Box");
     }
 
     public boolean incoming(ClientPacketListener source, Packet<?> packet) {

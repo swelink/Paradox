@@ -61,6 +61,7 @@ public final class CombatLagRenderer {
     private static final Map<Identifier, RenderType> FLAT_GHOST_TYPES = new HashMap<>();
     private static final Map<Identifier, RenderType> FLAT_GHOST_DEPTH_TYPES = new HashMap<>();
     public static final int GHOST_COLOR = ARGB.white(191);
+    private static final int GHOST_BOX_COLOR = ARGB.white(60);
     private static final int[][] FACES = {
             {0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
             {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}
@@ -82,23 +83,24 @@ public final class CombatLagRenderer {
         var backtracked = backtrack.ghost(client);
         if (backtracked != null) {
             var tracked = backtrack.serverState(backtracked);
-            if (tracked != null) submitTracked(client, backtracked, tracked, partialTick, pose, state, collector);
+            if (tracked != null) submitTracked(client, backtracked, tracked, partialTick, backtrack.ghostBox(), pose, state, collector);
             else submitGhost(client, client.getEntityRenderDispatcher().extractEntity(backtracked, partialTick),
-                    backtrack.serverPosition(backtracked), pose, state, collector);
+                    backtrack.serverPosition(backtracked), backtrack.ghostBox(), pose, state, collector);
         }
         var fakeLag = Paradox.MODULES.get(FakeLagModule.class);
         var fakeLagPosition = fakeLag.ghostPosition(client);
         if (fakeLagPosition != null) {
             var snapshot = fakeLag.ghostState(partialTick);
             submitGhost(client, snapshot != null ? snapshot : client.getEntityRenderDispatcher().extractEntity(client.player, partialTick),
-                    fakeLagPosition, pose, state, collector);
+                    fakeLagPosition, fakeLag.ghostBox(), pose, state, collector);
         }
-        Paradox.MODULES.get(KnockbackDelayModule.class).ghosts(client).forEach((player, tracked) ->
-                submitTracked(client, player, tracked, partialTick, pose, state, collector));
+        var knockbackDelay = Paradox.MODULES.get(KnockbackDelayModule.class);
+        knockbackDelay.ghosts(client).forEach((player, tracked) ->
+                submitTracked(client, player, tracked, partialTick, knockbackDelay.ghostBox(), pose, state, collector));
     }
 
     private static void submitTracked(Minecraft client, Player player, ServerEntityTracker.Tracked tracked, float partialTick,
-                                      PoseStack pose, LevelRenderState level, SubmitNodeCollector collector) {
+                                      boolean box, PoseStack pose, LevelRenderState level, SubmitNodeCollector collector) {
         var state = client.getEntityRenderDispatcher().extractEntity(player, partialTick);
         if (state instanceof LivingEntityRenderState living) {
             living.bodyRot = tracked.bodyRot(partialTick);
@@ -107,7 +109,7 @@ public final class CombatLagRenderer {
             living.walkAnimationPos = tracked.walkPosition(partialTick);
             living.walkAnimationSpeed = tracked.walkSpeed(partialTick);
         }
-        submitGhost(client, state, tracked.shownPosition(partialTick), pose, level, collector);
+        submitGhost(client, state, tracked.shownPosition(partialTick), box, pose, level, collector);
     }
 
     public static void submitFlatGhost(EntityRenderState state, Vec3 position, int color, PoseStack pose,
@@ -115,15 +117,21 @@ public final class CombatLagRenderer {
         ghostColor = color;
         flatGhost = true;
         try {
-            submitGhost(Minecraft.getInstance(), state, position, pose, level, collector);
+            submitGhost(Minecraft.getInstance(), state, position, false, pose, level, collector);
         } finally {
             ghostColor = GHOST_COLOR;
             flatGhost = false;
         }
     }
 
-    private static void submitGhost(Minecraft client, EntityRenderState state, Vec3 position, PoseStack pose,
+    private static void submitGhost(Minecraft client, EntityRenderState state, Vec3 position, boolean box, PoseStack pose,
                                     LevelRenderState level, SubmitNodeCollector collector) {
+        if (box) {
+            float half = state.boundingBoxWidth / 2;
+            drawBox(new AABB(position.x - half, position.y, position.z - half,
+                    position.x + half, position.y + state.boundingBoxHeight, position.z + half), GHOST_BOX_COLOR, pose, level, collector);
+            return;
+        }
         var dispatcher = client.getEntityRenderDispatcher();
         state.displayFireAnimation = false;
         state.outlineColor = EntityRenderState.NO_OUTLINE;

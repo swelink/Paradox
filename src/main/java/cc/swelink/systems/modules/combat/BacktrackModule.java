@@ -46,6 +46,7 @@ public final class BacktrackModule extends Module {
     private final IntSetting maxRange = addSetting(new IntSetting("Max range", 4, 1, 8));
     private final BooleanSetting flushOnHurt = addSetting(new BooleanSetting("Flush on hurt", true));
     private final BooleanSetting showGhost = addSetting(new BooleanSetting("Show ghost", true));
+    private final ModeSetting ghostMode = addSetting(new ModeSetting("Ghost mode", "Ghost", "Ghost", "Box"));
     private final IncomingPacketDelay packets = new IncomingPacketDelay(this::reset, () -> { });
     private final ServerEntityTracker tracker = new ServerEntityTracker(entity -> true);
     private Player target;
@@ -57,6 +58,11 @@ public final class BacktrackModule extends Module {
     public BacktrackModule() {
         super("Backtrack", "Delays your target's movement", Category.COMBAT);
         afterHit.visibleWhen(() -> targetMode.get().equals("Attack"));
+        ghostMode.visibleWhen(showGhost::get);
+    }
+
+    public boolean ghostBox() {
+        return ghostMode.get().equals("Box");
     }
 
     public void attacked(Minecraft client, int entityId) {

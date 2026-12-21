@@ -55,6 +55,7 @@ public final class FakeLagModule extends Module {
     private final MillisecondsSetting recoil = addSetting(new MillisecondsSetting("Cooldown", 150, 0, 1000));
     private final IntSetting range = addSetting(new IntSetting("Range", 6, 1, 10));
     private final BooleanSetting showGhost = addSetting(new BooleanSetting("Show ghost", true));
+    private final ModeSetting ghostMode = addSetting(new ModeSetting("Ghost mode", "Ghost", "Ghost", "Box"));
     private final TimedPacketQueue<Outgoing> packets = new TimedPacketQueue<>(2048);
     private ClientPacketListener listener;
     private ClientLevel level;
@@ -70,6 +71,11 @@ public final class FakeLagModule extends Module {
     public FakeLagModule() {
         super("FakeLag", "Lags you in fights", Category.COMBAT);
         range.visibleWhen(() -> mode.get().equals("Dynamic"));
+        ghostMode.visibleWhen(showGhost::get);
+    }
+
+    public boolean ghostBox() {
+        return ghostMode.get().equals("Box");
     }
 
     public Vec3 ghostPosition(Minecraft client) {

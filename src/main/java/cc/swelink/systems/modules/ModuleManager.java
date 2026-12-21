@@ -8,6 +8,7 @@ import cc.swelink.scripting.Script;
 import cc.swelink.settings.BindModeSetting;
 import cc.swelink.systems.modules.client.ClickGuiModule;
 import cc.swelink.systems.modules.client.HudEditorModule;
+import cc.swelink.systems.modules.client.NoTelemetryModule;
 import cc.swelink.systems.modules.combat.AimbotModule;
 import cc.swelink.systems.modules.combat.BowBotModule;
 import cc.swelink.systems.modules.combat.BacktrackModule;
@@ -84,7 +85,6 @@ import cc.swelink.systems.modules.render.AspectRatioModule;
 import cc.swelink.systems.modules.render.RotationsModule;
 import cc.swelink.systems.modules.render.TargetHudModule;
 import cc.swelink.systems.modules.render.AmbienceModule;
-import cc.swelink.systems.modules.render.PostProcessingModule;
 import cc.swelink.systems.modules.render.BrutalModule;
 import cc.swelink.systems.modules.render.HitEffectsModule;
 import cc.swelink.systems.modules.render.PopChamsModule;
@@ -92,8 +92,9 @@ import cc.swelink.systems.modules.render.PopEffectsModule;
 import cc.swelink.systems.modules.render.TrailModule;
 import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
-import cc.swelink.systems.modules.render.FpsModule;
-import cc.swelink.systems.modules.render.PingModule;
+import cc.swelink.systems.modules.render.PositionModule;
+import cc.swelink.systems.modules.render.BlockCounterModule;
+import cc.swelink.systems.modules.render.BrandModule;
 import cc.swelink.systems.modules.render.TextHudModule;
 import cc.swelink.systems.modules.render.PromoModule;
 import cc.swelink.systems.modules.render.esp.EspModule;
@@ -195,7 +196,7 @@ public class ModuleManager {
         register(new NoJumpDelayModule());
         register(new FastPlaceModule());
         register(new AntiResourcePackModule());
-        register(new FlagDetectorModule());
+        register(new NoTelemetryModule());
         register(new MultiActionsModule());
         register(new TimerModule());
         register(rotationVisuals);
@@ -217,9 +218,8 @@ public class ModuleManager {
         register(new FullbrightModule());
         register(new CapeModule());
         register(new TrajectoryModule());
-        register(watermark);
-        register(new FpsModule());
-        register(new PingModule());
+        register(new BrandModule());
+        register(new PositionModule());
         register(new TextHudModule());
         register(new PromoModule());
         register(targetHud);
@@ -230,8 +230,8 @@ public class ModuleManager {
         register(new TrailModule());
         register(new BrutalModule());
         register(new AmbienceModule());
-        register(new PostProcessingModule());
         register(new EffectsModule());
+        register(new BlockCounterModule());
         register(new KeybindHudModule());
         register(new InventoryHudModule());
         register(new ModuleListModule());
@@ -267,16 +267,25 @@ public class ModuleManager {
         handleBinds(event.client());
     }
 
-    public void register(Module module) {
+    public boolean register(Module module) {
         for (Module existing : modules) {
             if (existing.name().equalsIgnoreCase(module.name())) {
-                return;
+                return false;
             }
         }
         modules.add(module);
-        modulesByClass.put(module.getClass(), module);
+        modulesByClass.putIfAbsent(module.getClass(), module);
         modulesSnapshot = List.copyOf(modules);
         if (module.alwaysListening()) Paradox.EVENTS.subscribe(module);
+        return true;
+    }
+
+    public void unregister(Module module) {
+        if (!modules.remove(module)) return;
+        modulesByClass.remove(module.getClass(), module);
+        bindStates.remove(module);
+        modulesSnapshot = List.copyOf(modules);
+        if (module.alwaysListening()) Paradox.EVENTS.unsubscribe(module);
     }
 
     public List<Module> modules() {
@@ -284,7 +293,7 @@ public class ModuleManager {
     }
 
     public void notifyToggle(Module module, boolean enabled) {
-        if (!initialized || modulesByClass.get(module.getClass()) != module) return;
+        if (!initialized || !modules.contains(module)) return;
         Paradox.EVENTS.post(new ModuleToggleEvent(module, enabled));
     }
 
@@ -351,8 +360,9 @@ public class ModuleManager {
         if (client.player == null) {
             return;
         }
-        for (Module module : modules) {
-            if (module.isEnabled()) {
+        for (Module module : modulesSnapshot) {
+            if (!module.isEnabled()) continue;
+            try {
                 module.tick(client);
             } catch (RuntimeException | Error failure) {
                 if (!Script.handled(module)) throw failure;
@@ -365,7 +375,8 @@ public class ModuleManager {
             return;
         }
         for (Module module : modulesSnapshot) {
-            if (module.isEnabled()) {
+            if (!module.isEnabled()) continue;
+            try {
                 module.tickInput(client);
             } catch (RuntimeException | Error failure) {
                 if (!Script.handled(module)) throw failure;

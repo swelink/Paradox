@@ -67,6 +67,11 @@ public final class LatencyTracker {
         return info == null || info.getLatency() < 0 ? -1 : info.getLatency();
     }
 
+    public String label(Minecraft client) {
+        long value = milliseconds(client);
+        return value < 0 ? "--" : value + "ms";
+    }
+
     public synchronized void reset() {
         connection = null;
         nextProbe = 0;

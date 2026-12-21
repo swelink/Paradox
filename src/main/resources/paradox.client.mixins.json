@@ -3,6 +3,7 @@
   "package": "cc.swelink.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ClientTelemetryManagerMixin",
     "ClientCommonPacketListenerResourcePackMixin",
     "ParticleEnginePopEffectsMixin",
     "LightmapFullbrightMixin",

@@ -1,12 +1,12 @@
 package cc.swelink.systems.modules.render;
 
-import cc.swelink.Paradox;
 import cc.swelink.events.AttackEvent;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.IncomingPacketEvent;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.mixin.EntityEventPacketAccessor;
 import cc.swelink.renderer.FrameClock;
+import cc.swelink.renderer.ParadoxLogo;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.settings.BooleanSetting;
@@ -17,7 +17,6 @@ import cc.swelink.systems.modules.Module;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.player.Player;
@@ -27,12 +26,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class BrutalModule extends Module {
-    private static final Identifier LOGO = Paradox.id("icons/paradox-logo.png");
-    private static final float LOGO_U0 = 92 / 1024f;
-    private static final float LOGO_V0 = 253 / 1024f;
-    private static final float LOGO_U1 = 932 / 1024f;
-    private static final float LOGO_V1 = 771 / 1024f;
-    private static final float LOGO_ASPECT = 840 / 518f;
+    private final boolean Bypass = true;
+
     private static final long KILL_WINDOW = 5_000_000_000L;
     private static final float POP_TIME = 0.6f;
     private static final float FLASH_TIME = 0.5f;
@@ -100,14 +95,13 @@ public final class BrutalModule extends Module {
                         ARGB.color(Math.round(255 * FLASH_ALPHA * flash), BLOOD));
             }
             float logoWidth = graphics.guiHeight() * size.get() / 100f;
-            float logoHeight = logoWidth / LOGO_ASPECT;
+            float logoHeight = logoWidth / ParadoxLogo.ASPECT;
             if (opacity.get() > 0 && logoWidth > 0) {
                 pose.pushMatrix();
                 try {
                     pose.translate(centerX, centerY);
                     pose.rotate((float) Math.toRadians(angle));
-                    renderer.textures.iconRegion(LOGO, -logoWidth / 2, -logoHeight / 2, logoWidth, logoHeight,
-                            LOGO_U0, LOGO_V0, LOGO_U1, LOGO_V1,
+                    ParadoxLogo.draw(renderer, -logoWidth / 2, -logoHeight / 2, logoHeight,
                             ARGB.color(Math.round(255 * opacity.get() / 100f), BLOOD));
                 } finally {
                     pose.popMatrix();

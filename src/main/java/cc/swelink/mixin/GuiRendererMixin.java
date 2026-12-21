@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.textures.FilterMode;
 
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
@@ -19,6 +20,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
@@ -28,6 +30,9 @@ import java.util.function.Supplier;
 
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
+    @Unique
+    private static final int PARADOX_ITEM_SUPERSAMPLE = 2;
+
     @Shadow
     @Final
     private GuiRenderState renderState;
@@ -46,11 +51,24 @@ public abstract class GuiRendererMixin {
         BlurRenderer.prepareFrame(renderState);
     }
 
+    @ModifyArg(method = "prepareItemElements", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/render/GuiRenderer;prepareItemAtlas(Ljava/util/Set;I)Lnet/minecraft/client/gui/render/GuiItemAtlas;"),
+            index = 1)
+    private int paradox$supersampleItems(int slotTextureSize) {
+        return slotTextureSize * PARADOX_ITEM_SUPERSAMPLE;
+    }
+
+    @ModifyArg(method = "submitBlitFromItemAtlas", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/SamplerCache;getRepeat(Lcom/mojang/renderpearl/api/textures/FilterMode;)Lcom/mojang/renderpearl/api/textures/GpuSampler;"))
+    private FilterMode paradox$smoothItems(FilterMode filter) {
+        return FilterMode.LINEAR;
+    }
+
     @Inject(method = "addElementToMesh", at = @At("TAIL"))
     private void paradox$recordFadeStart(GuiElementRenderState element, CallbackInfo ci) {
-        if (UniformGuiFade.isStart(element)) paradox$captures.put(draws.size() - 1, UniformGuiFade::capture);
+        if (UniformGuiFade.isStart(element)) paradox$captures.merge(draws.size() - 1, UniformGuiFade::capture, Consumer::andThen);
         var blur = BlurRenderer.captureFor(element);
-        if (blur != null) paradox$captures.put(draws.size() - 1, blur);
+        if (blur != null) paradox$captures.merge(draws.size() - 1, blur, Consumer::andThen);
     }
 
     @WrapMethod(method = "executeDrawRange")

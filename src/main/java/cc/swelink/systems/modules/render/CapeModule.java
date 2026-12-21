@@ -52,7 +52,7 @@ public final class CapeModule extends Module {
         if (elytra == null) {
             elytra = state.showCape && skin.cape() != null ? skin.cape() : DEFAULT_ELYTRA;
         }
-        ClientAsset.Texture cape = mode.get().equals("Paradox") ? CapeTexture.texture(ThemeColors.theme())
+        ClientAsset.Texture cape = mode.get().equals("Paradox") ? CapeTexture.paradox(ThemeColors.primary(), ThemeColors.secondary(), ThemeColors.theme().header)
                 : mode.get().equals("Bojack") ? CapeTexture.clip("bojack", CLIP_COLUMNS, CLIP_FRAMES, CLIP_FRAME_NANOS)
                 : CapeTexture.image(mode.get().toLowerCase(Locale.ROOT).replace(' ', '_'));
         state.skin = new PlayerSkin(skin.body(), cape, elytra, skin.model(), skin.secure());

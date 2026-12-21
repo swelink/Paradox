@@ -2,6 +2,7 @@ package cc.swelink.renderer;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import net.minecraft.util.ARGB;
 import net.minecraft.client.gui.render.TextureSetup;
 
 import org.joml.Matrix3x2fc;
@@ -35,6 +36,13 @@ public final class SdfPipeline {
 
     public void roundedRect(float x, float y, float width, float height, float radius, int color) {
         shape(x, y, width, height, corner(radius, width, height), 0, 0, color, FILL);
+    }
+
+    public void roundedGradient(float x, float y, float width, float height, float radius, int left, int right) {
+        if (!Renderer2D.drawable(x, y, width, height) || (left >>> 24) == 0 && (right >>> 24) == 0) return;
+        int encodedRadius = fixed(corner(radius, width, height));
+        quad(x, y, width, height, encodedRadius, 0, 0, FILL, (px, py) -> ARGB.srgbLerp(Math.clamp((px - x) / width, 0, 1), left, right),
+                x - 1, y - 1, x + width + 1, y + height + 1);
     }
 
     public void border(float x, float y, float width, float height, float radius, float borderWidth, int color) {
@@ -162,6 +170,16 @@ public final class SdfPipeline {
         clippedShape(x, y, width, height, corner(radius, width, height), color, FILL, left, top, right, bottom);
     }
 
+    public void clippedCutout(float x, float y, float width, float height, float radius, int color,
+                              float left, float top, float right, float bottom) {
+        if (!Renderer2D.drawable(x, y, width, height)) {
+            quad(left, top, right - left, bottom - top, 0, 0, 0, FILL, color, left, top, right, bottom);
+            return;
+        }
+        int encodedRadius = fixed(Math.clamp(corner(radius, width, height), 0, Math.min(width, height) / 2));
+        quad(x, y, width, height, encodedRadius, 0, 0, CUTOUT, color, left, top, right, bottom);
+    }
+
     private void clippedShape(float x, float y, float width, float height, float radius, int color, int shapeType,
                               float left, float top, float right, float bottom) {
         if (!Renderer2D.drawable(x, y, width, height)) {
@@ -227,14 +245,19 @@ public final class SdfPipeline {
 
     private void quad(float x, float y, float width, float height, int radius, int border, int sigma, int shapeType,
                       int color, float x1, float y1, float x2, float y2) {
+        quad(x, y, width, height, radius, border, sigma, shapeType, (px, py) -> color, x1, y1, x2, y2);
+    }
+
+    private void quad(float x, float y, float width, float height, int radius, int border, int sigma, int shapeType,
+                      QuadClip.Color color, float x1, float y1, float x2, float y2) {
         if (!(x2 > x1 && y2 > y1)) return;
         var shapes = renderer.clips.shapes();
         renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), x1, y1, x2 - x1, y2 - y1, (vertices, pose) ->
                 QuadClip.rects(pose, shapes, x1, y1, x2, y2, (left, top, right, bottom, a00, a01, a11, a10) -> {
-                    vertex(vertices, pose, left, top, left - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a00));
-                    vertex(vertices, pose, left, bottom, left - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a01));
-                    vertex(vertices, pose, right, bottom, right - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a11));
-                    vertex(vertices, pose, right, top, right - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color, a10));
+                    vertex(vertices, pose, left, top, left - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color.at(left, top), a00));
+                    vertex(vertices, pose, left, bottom, left - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color.at(left, bottom), a01));
+                    vertex(vertices, pose, right, bottom, right - x, bottom - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color.at(right, bottom), a11));
+                    vertex(vertices, pose, right, top, right - x, top - y, width, height, radius, border, sigma, shapeType, QuadClip.fade(color.at(right, top), a10));
                 }));
     }
 

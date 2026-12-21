@@ -122,6 +122,10 @@ public final class CapeCloth {
         return (i / COLUMNS) * SPACING_Y;
     }
 
+    public static boolean previewing() {
+        return preview;
+    }
+
     public static void preview(boolean active) {
         preview = active;
     }

@@ -208,12 +208,13 @@ final class QuadClip {
             minY = Math.min(minY, sy);
             maxY = Math.max(maxY, sy);
         }
-        boolean corners = false;
+        boolean clipped = false;
         for (Shape shape : shapes) {
             if (maxX <= shape.left || minX >= shape.right || maxY <= shape.top || minY >= shape.bottom) return;
-            corners |= shape.touchesCorner(minX, minY, maxX, maxY);
+            clipped |= shape.touchesCorner(minX, minY, maxX, maxY)
+                    || minX < shape.left || maxX > shape.right || minY < shape.top || maxY > shape.bottom;
         }
-        if (!corners) {
+        if (!clipped) {
             sink.rect(left, top, right, bottom, 1, 1, 1, 1);
             return;
         }
@@ -243,7 +244,6 @@ final class QuadClip {
         float y = screenY(pose, localX, localY);
         float result = 1;
         for (Shape shape : shapes) {
-            if (shape.radius <= 0) continue;
             result *= Math.clamp(0.5f - shape.distance(x, y) / pixel, 0, 1);
         }
         return result;

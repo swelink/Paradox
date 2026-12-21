@@ -1,30 +1,35 @@
 package cc.swelink.gui.screens;
 
+import cc.swelink.Paradox;
 import cc.swelink.renderer.UiTokens;
 import static cc.swelink.gui.screens.ClickGuiDraw.clip;
 import static cc.swelink.gui.screens.ClickGuiDraw.fitLabel;
 import static cc.swelink.gui.screens.ClickGuiDraw.inside;
 import static cc.swelink.gui.screens.ClickGuiDraw.label;
 import static cc.swelink.gui.screens.ClickGuiDraw.mix;
+import static cc.swelink.gui.screens.ClickGuiDraw.onScrollbar;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbar;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbarGrab;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbarScroll;
 
 import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.GuiViewport;
-import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiScale;
+import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.UniformGuiFade;
 import cc.swelink.settings.ActionSetting;
-import cc.swelink.settings.BindModeSetting;
 import cc.swelink.settings.BindSetting;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ChoiceSetting;
 import cc.swelink.settings.ColorSetting;
 import cc.swelink.settings.IntSetting;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.Setting;
 import cc.swelink.settings.SliderSetting;
 import cc.swelink.settings.StringSetting;
@@ -32,21 +37,25 @@ import cc.swelink.scripting.Script;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
+import cc.swelink.systems.modules.client.ClickGuiModule;
 import cc.swelink.systems.modules.combat.AutoAnchorModule;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.ARGB;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,61 +66,54 @@ public class ClickGuiScreen extends Screen {
     private static final Category[] CATEGORIES = {Category.COMBAT, Category.PLAYER, Category.RENDER,
             Category.MOVEMENT, Category.EXPLOIT, Category.CLIENT, Category.SCRIPTS, Category.CONFIG};
 
-    private static final float PANEL_WIDTH = 185;
-    private static final float PANEL_RADIUS = 10;
-    private static final float PANEL_GAP = 14;
-    private static final float ROW_HEIGHT = 28;
+    private static final float PANEL_GAP = 17;
+    private static final float PANEL_WIDTH = ClickGuiStyle.PANEL_WIDTH;
+    private static final float PANEL_RADIUS = ClickGuiStyle.PANEL_RADIUS;
+    private static final float ROW_HEIGHT = ClickGuiStyle.ROW_HEIGHT;
     private static final float HEADER_HEIGHT = ROW_HEIGHT;
     private static final float KEY_FONT = UiTokens.TEXT_MICRO;
     private static final float KEY_HEIGHT = 14;
     private static final float KEY_PAD = (KEY_HEIGHT - KEY_FONT * 0.727f) / 2;
     private static final int VISIBLE_MODULES = 18;
     private static final float TITLE_FONT = ClickGuiStyle.MODULE_FONT_SIZE;
-    private static final float CATEGORY_ICON = 16;
+    private static final float CATEGORY_ICON = 20;
+    private static final float CATEGORY_ICON_GAP = UiTokens.PANEL_ICON_GAP;
+    private static final float RELOAD_HIT = 2;
+    private static final Identifier PIN_ICON = Paradox.id("icons/clickgui/pin.png");
+    private static final Identifier RELOAD_ICON = Paradox.id("icons/clickgui/reload.png");
+    private static final float PIN_ICON_SIZE = 14;
+    private static final float PIN_GAP = 7;
+    private static final int PIN_ON = 0xFFFFFFFF;
     private static final float SCREEN_MARGIN = 8;
-    private static final float BASE_SCALE = 0.8f;
+    private static final float BASE_SCALE = 0.7f;
     private static final float RESIZE_STEP = 0.1f;
     private static final int BACKGROUND_BLUR_DOWNSAMPLE = 4;
     private static final int BACKGROUND_BLUR_PASSES = 4;
-    private static final float CORNER_SLICE = 1;
-    private static final float SEPARATOR_HEIGHT = 1;
-    private static final float SEPARATOR_OFFSET = -SEPARATOR_HEIGHT / 2;
-    private static final float POP_SPEED = 20;
-    private static final float WINDOW_FAR = 0.08f;
     private static final float CLOSED = 0.03f;
+    private static final float WINDOW_FAR = 0.08f;
+    private static final float RIPPLE_SECONDS = 0.45f;
 
     private static final float EDGE = ClickGuiStyle.EDGE;
     private static final float KEY_GAP = 7;
     private static final float ARROW_HALF = 3.5f;
     private static final float ARROW_RISE = 1.9f;
     private static final float ARROW_THICKNESS = 1.4f;
+    private static final float HEADER_ARROW_HALF = 6;
+    private static final float HEADER_ARROW_RISE = 3.2f;
+    private static final float HEADER_ARROW_THICKNESS = 1.8f;
 
     private static final float MODULE_FONT_SIZE = ClickGuiStyle.MODULE_FONT_SIZE;
     private static final float SETTING_FONT = ClickGuiStyle.SETTING_FONT_SIZE;
     private static final float FONT_SIZE = ClickGuiStyle.FONT_SIZE;
     private static final float SETTING_ROW_HEIGHT = ClickGuiStyle.SETTING_ROW_HEIGHT;
-    private static final float SETTINGS_SPACING = ClickGuiStyle.SETTINGS_SPACING;
 
-    private static final float SWITCH_WIDTH = 26;
-    private static final float SWITCH_HEIGHT = 15;
-    private static final float MODE_BOX_INSET = EDGE;
     private static final float MODE_TEXT_PAD = (SETTING_ROW_HEIGHT - SETTING_FONT * 0.727f) / 2;
-    private static final float MODE_BOX_RADIUS = UiTokens.RADIUS_CONTROL;
     private static final float MODE_ARROW_SPACE = 12;
-    private static final float MODE_LABEL = 18;
+    private static final float MODE_LABEL = ClickGuiStyle.MODE_LABEL;
     private static final float SLIDER_TRACK_Y = 27;
     private static final float SLIDER_TRACK = 4;
     private static final float SLIDER_KNOB = 5;
-    private static final float CHIP_HEIGHT = 19;
-    private static final float CHIP_PAD = 6;
-    private static final float CHIP_GAP = 4;
-    private static final float CHIP_RADIUS = UiTokens.RADIUS_CONTROL;
-    private static final float CHIP_ROW_HEIGHT = SETTING_ROW_HEIGHT / 2 + CHIP_HEIGHT / 2 + SETTINGS_SPACING;
-    private static final float CHIP_FONT = UiTokens.TEXT_MICRO;
-    private static final float PICKER_RADIUS = UiTokens.RADIUS_CONTROL;
-    private static final float COLOR_FIELD_HEIGHT = 80;
-    private static final float HUE_GAP = 8;
-    private static final float HUE_HEIGHT = 8;
+    private static final float SLIDER_FILL_STRENGTH = 0.6f;
 
     private static final float DESCRIPTION_FONT = UiTokens.TEXT_CAPTION;
     private static final float DESCRIPTION_PAD = 7;
@@ -125,40 +127,38 @@ public class ClickGuiScreen extends Screen {
     private final boolean overlay;
     private final Module owner;
     private final IntSupplier accent;
-    private final TextRenderer measureText = new Renderer2D(null).text;
     private final FrameClock clock = new FrameClock();
     private final List<Panel> panels = new ArrayList<>();
     private final Set<Module> expanded = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<Setting<?>> expandedModes = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<ColorSetting> expandedColors = Collections.newSetFromMap(new IdentityHashMap<>());
-    private final Map<Module, ModuleAnimation> moduleAnimations = new IdentityHashMap<>();
-    private final Map<Setting<?>, SettingAnimation> settingAnimations = new IdentityHashMap<>();
+    private final GuiAnimations animations = new GuiAnimations();
+    private final ClickGuiRows layout;
+    private final PanelBackground background;
     private final SpringAnimation windowPop = new SpringAnimation();
     private final SpringAnimation descriptionReveal = new SpringAnimation();
+    private final SpringAnimation reloadHover = new SpringAnimation();
+    private final SpringAnimation reloadSpin = new SpringAnimation();
+    private int reloads;
 
     private ConfigPanel configPanel;
-    private EditBox sliderInput;
+    private SettingInputs inputs;
     private SearchIsland search;
     private Screen returnTo;
     private Screen cleanViewBackground;
     private float deltaTime;
     private boolean open;
     private boolean closing;
+    private boolean detached;
     private Runnable afterClose;
     private boolean describing;
     private Module describedModule;
     private Module shownDescription;
-    private IntSetting editingSlider;
-    private StringSetting editingText;
-    private final Map<StringSetting, TextField> textFields = new IdentityHashMap<>();
-    private float sliderClickX = Float.NaN;
-    private float sliderInputLeft;
-    private float sliderInputRight;
-    private float sliderInputCenterY;
-    private long sliderEditedAt;
     private BindSetting binding;
     private int capturedBindKey = -1;
     private Panel draggedPanel;
+    private Panel scrolledPanel;
+    private float scrollGrab;
     private float dragX;
     private float dragY;
     private SliderSetting draggedSlider;
@@ -178,17 +178,20 @@ public class ClickGuiScreen extends Screen {
         this.manager = manager;
         this.owner = owner;
         this.accent = accent;
+        layout = new ClickGuiRows(manager, animations, new Renderer2D(null).text);
+        background = new PanelBackground(animations, layout);
     }
 
     @Override
     protected void init() {
         manager.get(AutoAnchorModule.class).cancelForScreen();
+        if (detached) {
+            detached = false;
+            closing = false;
+        }
         if (configPanel == null) configPanel = new ConfigPanel(minecraft);
         else configPanel.refresh();
-        if (sliderInput == null) {
-            sliderInput = new EditBox(minecraft.font, Component.literal("Slider value"));
-            sliderInput.setMaxLength(12);
-        }
+        if (inputs == null) inputs = new SettingInputs(minecraft.font, animations, accent);
         if (search == null) search = new SearchIsland(minecraft.font);
         boolean opening = !open;
         if (opening) tickClosedAnimations();
@@ -205,13 +208,14 @@ public class ClickGuiScreen extends Screen {
             panel.y = panel.targetY;
         }
         clock.reset();
-        Screen behind = screenBehind();
-        if (behind != null && (behind.width != width || behind.height != height)) behind.resize(width, height);
+        fitBehind(screenBehind(), width, height);
         configPanel.resetClock();
     }
 
     private float scale() {
-        return UiScale.of(minecraft) * resizeScale * BASE_SCALE;
+        float guiScale = (float) minecraft.getWindow().getGuiScale();
+        float pixels = UiScale.of(minecraft) * guiScale * resizeScale * BASE_SCALE;
+        return Math.round(pixels * PANEL_WIDTH) / PANEL_WIDTH / guiScale;
     }
 
     private float screenWidth() {
@@ -271,7 +275,14 @@ public class ClickGuiScreen extends Screen {
     }
 
     private float windowZoom() {
+        if (!HudPopAnimation.zoom(animation())) return 1;
         return HudPopAnimation.scale(Math.clamp(windowPop.value(), 0, 1), WINDOW_FAR);
+    }
+
+    private Runnable windowBlur(Renderer2D renderer) {
+        if (HudPopAnimation.zoom(animation())) return () -> {
+        };
+        return HudPopAnimation.blurGroup(renderer, windowPop.value());
     }
 
     private float windowOpacity() {
@@ -332,15 +343,19 @@ public class ClickGuiScreen extends Screen {
             List<float[]> drawn = new ArrayList<>();
             for (Panel panel : panels) {
                 float[] bounds = {panel.x, panel.y - HEADER_HEIGHT, PANEL_WIDTH,
-                        HEADER_HEIGHT + visibleBodyHeight(panel, rows(panel))};
+                        HEADER_HEIGHT + visibleBodyHeight(panel, layout.rows(panel))};
                 if (overlapsAny(bounds, drawn)) BlurRenderer.endGroup(renderer);
                 drawn.add(bounds);
                 boolean top = panel == hoveredPanel;
+                Runnable blurred = windowBlur(renderer);
                 drawPanel(renderer, panel, top ? x : -1, top ? y : -1);
+                blurred.run();
             }
             if (searchVisible()) {
                 if (overlapsAny(search.bounds(), drawn)) BlurRenderer.endGroup(renderer);
+                Runnable blurred = windowBlur(renderer);
                 search.draw(renderer, screenWidth(), screenHeight(), deltaTime);
+                blurred.run();
             }
             drawDescription(renderer, x, y);
         } finally {
@@ -375,24 +390,8 @@ public class ClickGuiScreen extends Screen {
         return ARGB.opaque(ThemeColors.primary());
     }
 
-    private int bodyColor() {
-        return ClickGuiStyle.bodyFill();
-    }
-
-    private int settingsColor() {
-        return ClickGuiStyle.insetFill();
-    }
-
     private int textColor() {
         return ClickGuiStyle.MODULE_TEXT;
-    }
-
-    private float colorFieldWidth() {
-        return PANEL_WIDTH - EDGE * 2;
-    }
-
-    private static boolean inHudEditor(Module module) {
-        return module instanceof HudElement;
     }
 
     public void openHudEditor() {
@@ -445,21 +444,25 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void drawPanel(Renderer2D renderer, Panel panel, float mouseX, float mouseY) {
-        List<Row> rows = rows(panel);
+        List<Row> rows = layout.rows(panel);
         float body = visibleBodyHeight(panel, rows);
         float top = panel.y - HEADER_HEIGHT;
         float height = HEADER_HEIGHT + body;
+        float baseOpacity = renderer.opacity();
         try {
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
-                renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, bodyColor());
+                renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.bodyFill());
+                renderer.sdf.clippedRoundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.headerFill(),
+                        panel.x, top, panel.x + PANEL_WIDTH, panel.y);
             } else {
-                drawBackground(renderer, panel, rows, body);
+                background.draw(renderer, panel, rows, body);
             }
             float centerY = top + HEADER_HEIGHT / 2;
             var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             String name = panel.category.title();
-            title.draw(name, panel.x + EDGE, title.topInBox(centerY, 0, TITLE_FONT), TITLE_FONT, ClickGuiStyle.TITLE);
-            renderer.textures.icon(panel.category.icon(), panel.x + PANEL_WIDTH - EDGE - CATEGORY_ICON,
+            title.draw(name, panel.x + EDGE + CATEGORY_ICON + CATEGORY_ICON_GAP, title.topInBox(centerY, 0, TITLE_FONT), TITLE_FONT,
+                    ClickGuiStyle.TITLE);
+            renderer.textures.icon(panel.category.icon(), panel.x + EDGE,
                     centerY - CATEGORY_ICON / 2, CATEGORY_ICON, ClickGuiStyle.TITLE);
             ClickGuiWidgets.chevron(renderer, headerArrowCenter(panel.x), centerY, HEADER_ARROW_HALF, HEADER_ARROW_RISE,
                     HEADER_ARROW_THICKNESS, panel.amount, ClickGuiStyle.TITLE);
@@ -470,41 +473,37 @@ public class ClickGuiScreen extends Screen {
                 try (var clip = clip(renderer, panel.x - 1, panel.y - 1, PANEL_WIDTH + 2, body + 2)) {
                     if (panel.category == Category.CONFIG) {
                         configPanel.shape(top, height, PANEL_RADIUS);
-                        configPanel.render(renderer, panel.x, panel.y, PANEL_WIDTH, body, mouseX, mouseY, accent.getAsInt());
+                        configPanel.render(renderer, panel.x, panel.y, PANEL_WIDTH, body, mouseX, mouseY, accent.getAsInt(),
+                                value -> settled((float) value, panel.settle));
                     } else {
                         drawBody(renderer, panel, rows, body, mouseX, mouseY);
                     }
                 }
-                float separatorY = panel.y + SEPARATOR_OFFSET;
-                renderer.opacity(1);
-                drawSeparator(renderer, panel.x, separatorY, top, height);
             }
         } finally {
-            renderer.opacity(1);
+            renderer.opacity(baseOpacity);
         }
-    }
-
-    private void drawSeparator(Renderer2D renderer, float x, float y, float shapeTop, float shapeHeight) {
-        float lineTop = y - SEPARATOR_HEIGHT / 2;
-        renderer.sdf.clippedRoundedRect(x, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS, ClickGuiStyle.TRACK,
-                x, lineTop, x + PANEL_WIDTH, lineTop + SEPARATOR_HEIGHT);
     }
 
     private void drawBody(Renderer2D renderer, Panel panel, List<Row> rows, float body, float mouseX, float mouseY) {
-        if (rows.isEmpty()) {
-            if (hasModules(panel)) return;
-            label(renderer, "Empty", panel.x + EDGE, panel.y + ROW_HEIGHT / 2,
-                    MODULE_FONT_SIZE, ClickGuiStyle.muted());
-            return;
-        }
+        if (rows.isEmpty()) return;
         float top = panel.y;
         float bottom = panel.y + body;
         try (var clip = clip(renderer, panel.x, top, PANEL_WIDTH, body);
              var shape = renderer.clips.pushRounded(panel.x, top - HEADER_HEIGHT, PANEL_WIDTH, HEADER_HEIGHT + body, PANEL_RADIUS)) {
-            for (Block block : blocks(rows)) {
+            float view = bodyHeight(panel, rows);
+            float content = layout.contentHeight(panel, rows);
+            boolean grabbed = panel == scrolledPanel || onScrollbar(mouseX, mouseY, panel.x + PANEL_WIDTH, top, view, content);
+            float scrollbarMouseX = mouseX;
+            float scrollbarMouseY = mouseY;
+            if (grabbed) {
+                mouseX = -1;
+                mouseY = -1;
+            }
+            for (ClickGuiRows.Block block : ClickGuiRows.blocks(rows)) {
                 float y = panel.y - panel.scroll + block.y();
                 if (y + block.height() <= top || y >= bottom) continue;
-                drawModeBoxes(renderer, rows, block, panel.x, y);
+                background.modeBoxes(renderer, rows, block, panel.x, y);
                 float rowY = y;
                 for (int i = block.start(); i < block.end(); i++) {
                     Row row = rows.get(i);
@@ -516,158 +515,17 @@ public class ClickGuiScreen extends Screen {
                     rowY += row.height();
                 }
             }
-        }
-    }
-
-    private record Block(int start, int end, float y, float height) {
-    }
-
-    private record Placed(Row row, float y) {
-    }
-
-    private List<Block> blocks(List<Row> rows) {
-        List<Block> blocks = new ArrayList<>();
-        float y = 0;
-        int index = 0;
-        while (index < rows.size()) {
-            Module module = rows.get(index).module();
-            int end = index;
-            float height = 0;
-            while (end < rows.size() && rows.get(end).module() == module) {
-                height += rows.get(end).height();
-                end++;
-            }
-            blocks.add(new Block(index, end, y, height));
-            y += height;
-            index = end;
-        }
-        return blocks;
-    }
-
-    private List<Placed> placedRows(Panel panel, List<Row> rows) {
-        List<Placed> placed = new ArrayList<>();
-        float y = panel.y - panel.scroll;
-        for (Row row : rows) {
-            placed.add(new Placed(row, y));
-            y += row.height();
-        }
-        return placed;
-    }
-
-    private void drawBackground(Renderer2D renderer, Panel panel, List<Row> rows, float body) {
-        float shapeTop = panel.y - HEADER_HEIGHT;
-        float shapeHeight = HEADER_HEIGHT + body;
-        float shapeBottom = shapeTop + shapeHeight;
-        float viewTop = panel.y;
-        float viewBottom = panel.y + body;
-        float cursor = shapeTop;
-        List<Block> blocks = blocks(rows);
-        for (int index = 0; index < blocks.size(); index++) {
-            Block block = blocks.get(index);
-            float y = panel.y - panel.scroll + block.y();
-            float headerBottom = y + rows.get(block.start()).height();
-            float blockBottom = y + block.height();
-            if (index == blocks.size() - 1) {
-                boolean headerOnly = headerBottom >= blockBottom;
-                blockBottom = Math.max(blockBottom, viewBottom);
-                if (headerOnly) headerBottom = blockBottom;
-            }
-            float headerTop = Math.max(y, viewTop);
-            float headerClip = Math.min(headerBottom, viewBottom);
-            if (headerClip > headerTop) {
-                fillStrip(renderer, panel, shapeTop, shapeHeight, cursor, headerTop, bodyColor());
-                float enabled = Math.clamp(moduleAnimation(rows.get(block.start()).module()).enabled, 0, 1);
-                drawModuleFill(renderer, panel, shapeTop, shapeHeight, headerTop, headerClip, enabled);
-                cursor = headerClip;
-            }
-            float settingsTop = Math.max(headerBottom, viewTop);
-            float settingsBottom = Math.min(blockBottom, viewBottom);
-            if (settingsBottom > settingsTop) {
-                fillStrip(renderer, panel, shapeTop, shapeHeight, cursor, settingsTop, bodyColor());
-                fillStrip(renderer, panel, shapeTop, shapeHeight, settingsTop, settingsBottom, settingsColor());
-                cursor = settingsBottom;
-            }
-        }
-        fillStrip(renderer, panel, shapeTop, shapeHeight, cursor, shapeBottom, bodyColor());
-    }
-
-    private void fillStrip(Renderer2D renderer, Panel panel, float shapeTop, float shapeHeight, float top, float bottom,
-                           int color) {
-        if (bottom <= top || ARGB.alpha(color) == 0) return;
-        renderer.sdf.clippedRoundedRect(panel.x, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS, color,
-                panel.x, top, panel.x + PANEL_WIDTH, bottom);
-    }
-
-    private void drawModuleFill(Renderer2D renderer, Panel panel, float shapeTop, float shapeHeight, float top,
-                                float bottom, float enabled) {
-        int body = bodyColor();
-        if (enabled <= 0.001f) {
-            fillStrip(renderer, panel, shapeTop, shapeHeight, top, bottom, body);
-            return;
-        }
-        int alpha = Math.round(ARGB.alpha(body) + (255 - ARGB.alpha(body)) * enabled);
-        int start = ARGB.color(alpha, ARGB.alpha(body) == 0 ? ThemeColors.primary() : lerpColor(enabled, body, ThemeColors.primary()));
-        int end = start;
-        float left = panel.x;
-        float right = panel.x + PANEL_WIDTH;
-        float cornerTop = shapeTop + shapeHeight - PANEL_RADIUS;
-        float flatBottom = Math.min(bottom, cornerTop);
-        if (flatBottom > top) renderer.gradient(left, top, PANEL_WIDTH, flatBottom - top, start, start, end, end, false);
-        float curveTop = Math.max(top, cornerTop);
-        if (bottom <= curveTop) return;
-        float innerLeft = left + PANEL_RADIUS;
-        float innerRight = right - PANEL_RADIUS;
-        renderer.gradient(innerLeft, curveTop, innerRight - innerLeft, bottom - curveTop,
-                lerpColor(PANEL_RADIUS / PANEL_WIDTH, start, end), lerpColor(PANEL_RADIUS / PANEL_WIDTH, start, end),
-                lerpColor(1 - PANEL_RADIUS / PANEL_WIDTH, start, end), lerpColor(1 - PANEL_RADIUS / PANEL_WIDTH, start, end),
-                false);
-        for (float sliceX = left; sliceX < right; sliceX += CORNER_SLICE) {
-            if (sliceX >= innerLeft && sliceX < innerRight) sliceX = innerRight;
-            float sliceRight = Math.min(sliceX + CORNER_SLICE, sliceX < innerLeft ? innerLeft : right);
-            int color = lerpColor(((sliceX + sliceRight) / 2 - left) / PANEL_WIDTH, start, end);
-            renderer.sdf.clippedRoundedRect(left, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS,
-                    color, sliceX, curveTop, sliceRight, bottom);
-        }
-    }
-
-    private static int lerpColor(float amount, int from, int to) {
-        float t = Math.clamp(amount, 0, 1);
-        int a = Math.round(ARGB.alpha(from) + (ARGB.alpha(to) - ARGB.alpha(from)) * t);
-        int r = Math.round(ARGB.red(from) + (ARGB.red(to) - ARGB.red(from)) * t);
-        int g = Math.round(ARGB.green(from) + (ARGB.green(to) - ARGB.green(from)) * t);
-        int b = Math.round(ARGB.blue(from) + (ARGB.blue(to) - ARGB.blue(from)) * t);
-        return ARGB.color(a, r, g, b);
-    }
-
-    private void drawModeBoxes(Renderer2D renderer, List<Row> rows, Block block, float x, float y) {
-        float groupY = y;
-        for (int i = block.start(); i < block.end(); i++) {
-            Row row = rows.get(i);
-            if (row.setting() instanceof ChoiceSetting mode && !chips(row.setting()) && !row.spacer() && row.groupOffset() == 0) {
-                float boxX = x + MODE_BOX_INSET;
-                float boxWidth = PANEL_WIDTH - MODE_BOX_INSET * 2;
-                float boxTop = groupY + MODE_LABEL;
-                float boxHeight = SETTING_ROW_HEIGHT
-                        + mode.choices().size() * SETTING_ROW_HEIGHT * settingAnimation(row.setting()).dropdown;
-                float visibleBottom = groupY + row.groupHeight();
-                float optionsTop = boxTop + SETTING_ROW_HEIGHT;
-                float headerBottom = visibleBottom > optionsTop + 0.5f ? optionsTop : visibleBottom;
-                if (headerBottom > boxTop) {
-                    renderer.sdf.clippedRoundedRect(boxX, boxTop, boxWidth, boxHeight, MODE_BOX_RADIUS,
-                            ClickGuiStyle.CONTROL, boxX, boxTop, boxX + boxWidth, headerBottom);
-                }
-                if (visibleBottom > optionsTop + 0.5f) {
-                    renderer.sdf.clippedRoundedRect(boxX, boxTop, boxWidth, boxHeight, MODE_BOX_RADIUS,
-                            ClickGuiStyle.CONTROL_DARK, boxX, optionsTop, boxX + boxWidth, visibleBottom);
-                }
-            }
-            groupY += row.height();
+            boolean active = inside(scrollbarMouseX, scrollbarMouseY, panel.x, top, PANEL_WIDTH, body)
+                    || !panel.scrolling.resting() || panel == scrolledPanel;
+            float shown = Math.clamp(animate(panel.scrollbarMotion, active ? 1 : 0, 18), 0, 1);
+            float hover = Math.clamp(animate(panel.scrollbarHover, grabbed ? 1 : 0, 20), 0, 1);
+            scrollbar(renderer, panel.x + PANEL_WIDTH, top, view, content, panel.scroll, shown, hover);
         }
     }
 
     private void drawRow(Renderer2D renderer, Row row, float x, float y, boolean hovered, float viewportTop, float viewportBottom) {
-        float active = row.setting() != null ? Math.clamp(settingAnimation(row.setting()).visibility, 0, 1) : 1;
-        float shown = moduleAnimation(row.module()).shown;
+        float active = row.setting() != null ? Math.clamp(animations.setting(row.setting()).visibility, 0, 1) : 1;
+        float shown = animations.module(row.module()).shown;
         drawRowContent(renderer, row, x, y, hovered && active > 0.95f && shown > 0.95f, viewportTop, viewportBottom);
     }
 
@@ -677,8 +535,8 @@ public class ClickGuiScreen extends Screen {
         float top = Math.max(y, viewportTop);
         float bottom = Math.min(y + row.height(), viewportBottom);
         Setting<?> setting = row.setting();
-        ModuleAnimation moduleAnimation = moduleAnimation(row.module());
-        SettingAnimation settingAnimation = setting == null ? null : settingAnimation(setting);
+        ModuleAnimation moduleAnimation = animations.module(row.module());
+        SettingAnimation settingAnimation = setting == null ? null : animations.setting(setting);
         float hover;
         if (setting == null) {
             moduleAnimation.hover = moduleAnimation.hoverMotion.update(hovered ? 1 : 0, 20, 1, deltaTime);
@@ -696,7 +554,7 @@ public class ClickGuiScreen extends Screen {
                 if (hovered) describedModule = row.module();
                 drawModuleHeader(renderer, row, moduleAnimation, x, y);
             } else if (row.colorPicker()) {
-                drawColorPicker(renderer, (ColorSetting) setting, settingAnimation, x, y);
+                ClickGuiWidgets.colorPicker(renderer, (ColorSetting) setting, settingAnimation, x, y);
             } else if (row.modeChoice() != null) {
                 boolean selected = ((ChoiceSetting) setting).selectedChoice().equals(row.modeChoice());
                 label(renderer, row.modeChoice(), x + EDGE + MODE_TEXT_PAD, y + SETTING_ROW_HEIGHT / 2, SETTING_FONT,
@@ -704,27 +562,16 @@ public class ClickGuiScreen extends Screen {
             } else if (setting instanceof ActionSetting) {
                 label(renderer, setting.name(), x + EDGE, y + SETTING_ROW_HEIGHT / 2,
                         SETTING_FONT, AccentWave.text(ClickGuiStyle.text(), hover));
-                label(renderer, "›", x + PANEL_WIDTH - EDGE - 5, y + SETTING_ROW_HEIGHT / 2, FONT_SIZE, AccentWave.text());
+                label(renderer, "›", x + PANEL_WIDTH - EDGE - renderer.text.measure("›", FONT_SIZE).width(),
+                        y + SETTING_ROW_HEIGHT / 2, FONT_SIZE, AccentWave.text());
             } else {
                 drawSetting(renderer, setting, settingAnimation, x, y);
             }
         }
     }
 
-    private void drawChevron(Renderer2D renderer, float centerX, float centerY, float half, float rise, float thickness,
-                             float open, int color) {
-        double angle = Math.PI * Math.clamp(open, 0, 1);
-        float cos = (float) Math.cos(angle);
-        float sin = (float) Math.sin(angle);
-        float[][] points = {{-half, -rise}, {0, rise}, {half, -rise}};
-        float[][] turned = new float[3][];
-        for (int i = 0; i < 3; i++) {
-            float px = points[i][0];
-            float py = points[i][1];
-            turned[i] = new float[] {centerX + px * cos - py * sin, centerY + px * sin + py * cos};
-        }
-        renderer.sdf.roundLine(turned[0][0], turned[0][1], turned[1][0], turned[1][1], thickness, color);
-        renderer.sdf.roundLine(turned[1][0], turned[1][1], turned[2][0], turned[2][1], thickness, color);
+    private float headerArrowCenter(float panelX) {
+        return panelX + PANEL_WIDTH - EDGE - HEADER_ARROW_HALF;
     }
 
     private float arrowCenter(float rowX) {
@@ -736,15 +583,15 @@ public class ClickGuiScreen extends Screen {
         float enabled = Math.clamp(animation.enabled, 0, 1);
         float hover = Math.clamp(animation.hover, 0, 1);
         float nameX = x + EDGE;
-        int color = mix(mix(textColor(), ClickGuiStyle.MODULE_HOVER, hover), ClickGuiStyle.TITLE, enabled);
-        drawChevron(renderer, arrowCenter(x), centerY, ARROW_HALF, ARROW_RISE, ARROW_THICKNESS, animation.open,
+        int color = mix(mix(ClickGuiStyle.MODULE_IDLE, ClickGuiStyle.MODULE_HOVER, hover), ClickGuiStyle.TITLE, enabled);
+        ClickGuiWidgets.chevron(renderer, arrowCenter(x), centerY, ARROW_HALF, ARROW_RISE, ARROW_THICKNESS, animation.open,
                 color);
         float right = arrowCenter(x) - ARROW_HALF - KEY_GAP;
         if (row.module().bind().get() != -1) {
             String key = fitLabel(renderer, row.module().bind().displayValue(), KEY_FONT, 40);
             float keyWidth = renderer.text.measure(key, KEY_FONT).width() + KEY_PAD * 2;
             float keyLeft = right - keyWidth;
-            renderer.sdf.roundedRect(keyLeft, centerY - KEY_HEIGHT / 2, keyWidth, KEY_HEIGHT, 3,
+            renderer.sdf.roundedRect(keyLeft, centerY - KEY_HEIGHT / 2, keyWidth, KEY_HEIGHT, 4.5f,
                     ClickGuiStyle.CONTROL);
             label(renderer, key, keyLeft + KEY_PAD, centerY, KEY_FONT, ClickGuiStyle.KEY_TEXT);
             right = keyLeft - KEY_GAP;
@@ -756,69 +603,18 @@ public class ClickGuiScreen extends Screen {
     private String getSettingValue(Setting<?> setting) {
         if (setting == binding) return "Press input...";
         if (setting instanceof BooleanSetting || setting instanceof ColorSetting) return "";
-        if (setting instanceof IntSetting slider) return slider.displayValue(settingAnimation(setting).fraction);
+        if (setting instanceof IntSetting slider) return slider.displayValue(animations.setting(setting).fraction);
         return setting.displayValue();
-    }
-
-    private void drawSwitch(Renderer2D renderer, float right, float centerY, float amount) {
-        float left = right - SWITCH_WIDTH;
-        float on = Math.clamp(amount, 0, 1);
-        int track = mix(ClickGuiStyle.TRACK, ARGB.opaque(ThemeColors.primary()), on);
-        renderer.sdf.roundedRect(left, centerY - SWITCH_HEIGHT / 2, SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_HEIGHT / 2, track);
-        float travel = SWITCH_WIDTH - SWITCH_HEIGHT;
-        float knobX = left + SWITCH_HEIGHT / 2 + travel * Math.clamp(amount, -0.1f, 1.1f);
-        renderer.sdf.circle(knobX, centerY, SWITCH_HEIGHT / 2 - 1.5f, 0xFFFFFFFF);
-    }
-
-    private boolean chips(Setting<?> setting) {
-        if (!(setting instanceof BindModeSetting choice)) return false;
-        float width = chipWidth(choice);
-        for (String option : choice.choices()) {
-            if (measureText.measure(option, CHIP_FONT).width() + CHIP_PAD * 2 > width) return false;
-        }
-        return true;
-    }
-
-    private float chipWidth(ChoiceSetting choice) {
-        int count = Math.max(1, choice.choices().size());
-        return (PANEL_WIDTH - EDGE * 2 - CHIP_GAP * (count - 1)) / count;
-    }
-
-    private float chipLeft(ChoiceSetting choice, float rowX, int index) {
-        return rowX + EDGE + index * (chipWidth(choice) + CHIP_GAP);
-    }
-
-    private void drawChips(Renderer2D renderer, ChoiceSetting choice, float x, float centerY) {
-        List<String> options = choice.choices();
-        float width = chipWidth(choice);
-        float top = centerY - CHIP_HEIGHT / 2;
-        int selectedIndex = Math.max(0, options.indexOf(choice.selectedChoice()));
-        SpringAnimation motion = settingAnimation((Setting<?>) choice).chipMotion;
-        if (motion.value() < 0) motion.reset(selectedIndex);
-        float position = motion.update(selectedIndex, 26, 1, deltaTime);
-        for (int i = 0; i < options.size(); i++) {
-            renderer.sdf.roundedRect(chipLeft(choice, x, i), top, width, CHIP_HEIGHT, CHIP_RADIUS,
-                    ClickGuiStyle.CONTROL);
-        }
-        float highlightX = x + EDGE + Math.clamp(position, 0, options.size() - 1) * (width + CHIP_GAP);
-        renderer.sdf.roundedRect(highlightX, top, width, CHIP_HEIGHT, CHIP_RADIUS, ARGB.opaque(ThemeColors.primary()));
-        for (int i = 0; i < options.size(); i++) {
-            String option = options.get(i);
-            float active = Math.clamp(1 - Math.abs(position - i), 0, 1);
-            float textWidth = renderer.text.measure(option, CHIP_FONT).width();
-            label(renderer, option, chipLeft(choice, x, i) + (width - textWidth) / 2, centerY, CHIP_FONT,
-                    mix(ClickGuiStyle.LABEL, 0xFFFFFFFF, active));
-        }
     }
 
     private void drawSetting(Renderer2D renderer, Setting<?> setting, SettingAnimation animation, float x, float y) {
         float centerY = y + SETTING_ROW_HEIGHT / 2;
-        if (chips(setting)) {
-            drawChips(renderer, (ChoiceSetting) setting, x, centerY);
+        if (layout.chips(setting)) {
+            Chips.draw(renderer, (ChoiceSetting) setting, animations.setting(setting).chipMotion, x, centerY, deltaTime);
             return;
         }
         if (setting instanceof StringSetting text) {
-            drawTextField(renderer, text, x, y);
+            inputs.drawText(renderer, text, x, y, deltaTime);
             return;
         }
         float left = x + EDGE;
@@ -831,26 +627,26 @@ public class ClickGuiScreen extends Screen {
             float boxCenter = y + MODE_LABEL + SETTING_ROW_HEIGHT / 2;
             label(renderer, fitLabel(renderer, getSettingValue(setting), SETTING_FONT,
                     right - left - MODE_TEXT_PAD * 2 - MODE_ARROW_SPACE), left + MODE_TEXT_PAD, boxCenter, SETTING_FONT, text);
-            drawChevron(renderer, right - MODE_TEXT_PAD - 3.5f, boxCenter, 3.5f, 1.9f, 1.3f, animation.dropdown, text);
+            ClickGuiWidgets.chevron(renderer, right - MODE_TEXT_PAD - 3.5f, boxCenter, 3.5f, 1.9f, 1.3f, animation.dropdown, text);
             return;
         }
-        boolean editing = setting == editingSlider;
+        boolean editing = inputs.editing(setting);
         String value = setting instanceof BooleanSetting || setting instanceof ColorSetting ? ""
                 : fitLabel(renderer, getSettingValue(setting), SETTING_FONT, (right - left) * 0.5f);
         float valueWidth = renderer.text.measure(value, SETTING_FONT).width();
-        float reserved = setting instanceof BooleanSetting ? SWITCH_WIDTH + 6
-                : setting instanceof ColorSetting ? 14
-                : editing ? renderer.text.measure(sliderInput.getValue() + editingSlider.typedSuffix(), SETTING_FONT).width() + 6
+        float reserved = setting instanceof BooleanSetting ? ClickGuiWidgets.SWITCH_WIDTH + 6
+                : setting instanceof ColorSetting ? ClickGuiWidgets.SWATCH_WIDTH + 6
+                : editing ? inputs.sliderTextWidth(renderer) + 6
                 : valueWidth + 6;
         float lit = setting instanceof BooleanSetting ? Math.clamp(animation.enabled, 0, 1) : 0;
         label(renderer, fitLabel(renderer, setting.name(), SETTING_FONT, right - left - reserved), left, centerY, SETTING_FONT,
                 mix(ClickGuiStyle.LABEL, textColor(), lit));
         if (setting instanceof BooleanSetting) {
-            drawSwitch(renderer, right, centerY, animation.enabled);
+            ClickGuiWidgets.toggleSwitch(renderer, right, centerY, animation.enabled, animation.enabledMotion.velocity());
         } else if (setting instanceof ColorSetting color) {
-            renderer.sdf.circle(right - 4, centerY, 4, ARGB.opaque(color.get()));
+            ClickGuiWidgets.swatch(renderer, right, centerY, color);
         } else if (editing) {
-            drawSliderInput(renderer, right, centerY);
+            inputs.drawSlider(renderer, right, centerY);
         } else {
             animation.valueLeft = right - valueWidth;
             label(renderer, value, animation.valueLeft, centerY, SETTING_FONT,
@@ -861,120 +657,30 @@ public class ClickGuiScreen extends Screen {
             float trackY = y + SLIDER_TRACK_Y;
             float fill = width * Math.clamp(animation.fraction, 0, 1);
             float half = SLIDER_TRACK / 2;
-            renderer.sdf.roundedRect(left, trackY - half, width, SLIDER_TRACK, half, ClickGuiStyle.TRACK);
-            if (fill > 0) renderer.sdf.roundedRect(left, trackY - half, fill, SLIDER_TRACK, half, primary);
-            renderer.sdf.circle(Math.clamp(left + fill, left + SLIDER_KNOB, right - SLIDER_KNOB), trackY, SLIDER_KNOB, primary);
+            renderer.sdf.roundedRect(left, trackY - half, width, SLIDER_TRACK, half, ClickGuiStyle.SLIDER_BACK);
+            if (fill > 0) renderer.sdf.roundedRect(left, trackY - half, fill, SLIDER_TRACK, half,
+                    mix(ClickGuiStyle.SLIDER_BACK, primary, SLIDER_FILL_STRENGTH));
+            float knobX = Math.clamp(left + fill, left + SLIDER_KNOB, right - SLIDER_KNOB);
+            renderer.sdf.circle(knobX, trackY, SLIDER_KNOB + animation.grab, primary);
         }
-    }
-
-    private void drawTextField(Renderer2D renderer, StringSetting setting, float x, float y) {
-        var field = textField(setting);
-        boolean focused = setting == editingText;
-        if (!focused && !field.box().getValue().equals(setting.get())) field.box().setValue(setting.get());
-        field.input().draw(renderer, field.box(), setting.name(), focused, x + EDGE, y + 4, PANEL_WIDTH - EDGE * 2,
-                SETTING_ROW_HEIGHT - 8, accent.getAsInt(), deltaTime);
-    }
-
-    private TextField textField(StringSetting setting) {
-        return textFields.computeIfAbsent(setting, ignored -> {
-            var field = new TextField(new EditBox(minecraft.font, Component.literal(setting.name())), new AnimatedInput());
-            field.box().setMaxLength(setting.maxLength());
-            field.box().setValue(setting.get());
-            field.input().changed(setting.get());
-            field.box().setResponder(value -> {
-                field.input().changed(value);
-                setting.setValue(value);
-            });
-            return field;
-        });
     }
 
     private void startEditingText(StringSetting setting) {
         configPanel.unfocus();
-        stopEditingSlider(true);
+        inputs.stopSlider(true);
         if (search != null) search.unfocus();
-        editingText = setting;
-        var field = textField(setting);
-        field.box().setFocused(true);
-        field.box().moveCursorToEnd(false);
-        field.input().edited();
-    }
-
-    private void stopEditingText() {
-        if (editingText == null) return;
-        textField(editingText).box().setFocused(false);
-        editingText = null;
-    }
-
-    private record TextField(EditBox box, AnimatedInput input) {
-    }
-
-    private void drawSliderInput(Renderer2D renderer, float right, float centerY) {
-        String typed = sliderInput.getValue();
-        String suffix = editingSlider.typedSuffix();
-        float numberRight = right - renderer.text.measure(suffix, SETTING_FONT).width();
-        float left = numberRight - renderer.text.measure(typed, SETTING_FONT).width();
-        sliderInputLeft = left;
-        sliderInputRight = right;
-        sliderInputCenterY = centerY;
-        if (!Float.isNaN(sliderClickX)) {
-            int closest = 0;
-            float nearest = Float.MAX_VALUE;
-            for (int index = 0; index <= typed.length(); index++) {
-                float stop = left + renderer.text.measure(typed.substring(0, index), SETTING_FONT).width();
-                if (Math.abs(stop - sliderClickX) < nearest) {
-                    nearest = Math.abs(stop - sliderClickX);
-                    closest = index;
-                }
-            }
-            sliderInput.setCursorPosition(closest);
-            sliderInput.setHighlightPos(closest);
-            sliderClickX = Float.NaN;
-        }
-        int cursor = sliderInput.getCursorPosition();
-        float caret = left + renderer.text.measure(typed.substring(0, cursor), SETTING_FONT).width();
-        String selected = sliderInput.getHighlighted();
-        if (!selected.isEmpty()) {
-            int end = cursor + selected.length();
-            if (end > typed.length() || !typed.substring(cursor, end).equals(selected)) end = cursor - selected.length();
-            float other = left + renderer.text.measure(typed.substring(0, end), SETTING_FONT).width();
-            renderer.sdf.roundedRect(Math.min(caret, other), centerY - 8, Math.abs(other - caret), 16, 3,
-                    ARGB.color(0x50, accent.getAsInt()));
-        }
-        label(renderer, typed, left, centerY, SETTING_FONT, textColor());
-        label(renderer, suffix, numberRight, centerY, SETTING_FONT, textColor());
-        float idle = (System.nanoTime() - sliderEditedAt) * 1e-9f;
-        if (idle < 0.5f || idle % 1 < 0.5f) {
-            renderer.sdf.roundedRect(caret, centerY - 7, 1, 14, 0.5f, accent.getAsInt());
-        }
-    }
-
-    private void drawColorPicker(Renderer2D renderer, ColorSetting color, SettingAnimation animation, float x, float y) {
-        float left = x + EDGE;
-        float top = y + 4;
-        float width = colorFieldWidth();
-        int hue = ColorSetting.rgb(color.hue(), 1, 1);
-        renderer.colorField(left, top, width, COLOR_FIELD_HEIGHT, PICKER_RADIUS, hue);
-        float hueTop = top + COLOR_FIELD_HEIGHT + HUE_GAP;
-        renderer.hueBar(left, hueTop, width, HUE_HEIGHT);
-        float cursorX = Math.clamp(left + animation.saturation * width, left + 5, left + width - 5);
-        float cursorY = Math.clamp(top + (1 - animation.brightness) * COLOR_FIELD_HEIGHT, top + 5, top + COLOR_FIELD_HEIGHT - 5);
-        renderer.sdf.circle(cursorX, cursorY, 4, ClickGuiStyle.header());
-        renderer.sdf.circle(cursorX, cursorY, 3, ClickGuiStyle.text());
-        float hueX = left + animation.hue * width;
-        renderer.sdf.circle(hueX, hueTop + HUE_HEIGHT / 2, 5, ClickGuiStyle.header());
-        renderer.sdf.circle(hueX, hueTop + HUE_HEIGHT / 2, 4, ClickGuiStyle.text());
+        inputs.startText(setting);
     }
 
     private void updateColor(float x, float y) {
-        for (Placed placed : placedRows(colorPanel, rows(colorPanel))) {
+        for (ClickGuiRows.Placed placed : ClickGuiRows.placed(colorPanel, layout.rows(colorPanel))) {
             Row row = placed.row();
             if (row.setting() == draggedColor && row.colorPicker()) {
-                float position = Math.clamp((x - colorPanel.x - EDGE) / colorFieldWidth(), 0, 1);
+                float position = Math.clamp((x - colorPanel.x - EDGE) / ClickGuiWidgets.COLOR_FIELD_WIDTH, 0, 1);
                 if (draggingHue) {
                     draggedColor.select(position, draggedColor.saturation(), draggedColor.brightness());
                 } else {
-                    float vertical = Math.clamp((y - placed.y() - 4) / COLOR_FIELD_HEIGHT, 0, 1);
+                    float vertical = Math.clamp((y - placed.y() - 4) / ClickGuiWidgets.COLOR_FIELD_HEIGHT, 0, 1);
                     draggedColor.select(draggedColor.hue(), position, 1 - vertical);
                 }
                 return;
@@ -982,210 +688,38 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private boolean belongs(Panel panel, Module module) {
-        if (panel.category == Category.CONFIG) return false;
-        if (panel.category == Category.HUD) return inHudEditor(module);
-        return !inHudEditor(module) && module.category() == panel.category;
-    }
-
-    private List<Row> rows(Panel panel) {
-        List<Row> rows = new ArrayList<>();
-        for (Module module : manager.modules()) {
-            if (!belongs(panel, module)) continue;
-            float shown = moduleAnimation(module).shown;
-            if (shown <= 0.001f) continue;
-            if (shown >= 0.999f) rows.addAll(moduleRows(module));
-            else revealModule(moduleRows(module), shown, rows);
-        }
-        return rows;
-    }
-
-    private List<Row> moduleRows(Module module) {
-        List<Row> rows = new ArrayList<>();
-        rows.add(Row.module(module, ROW_HEIGHT));
-        float amount = moduleAnimation(module).open;
-        if (amount <= 0) return rows;
-        List<Row> settingsRows = settingsRows(module);
-        float settingsHeight = 0;
-        for (Row row : settingsRows) settingsHeight += row.height();
-        float padding = SETTINGS_SPACING * 2;
-        float visibleHeight = (settingsHeight + padding) * amount;
-        float spacingAmount = Math.min(1, visibleHeight / padding);
-        rows.add(Row.spacing(module, spacingAmount));
-        float remaining = Math.max(0, visibleHeight - padding);
-        for (Row row : settingsRows) {
-            float rowHeight = row.height();
-            float reveal = Math.clamp(remaining / rowHeight, 0, 1);
-            if (reveal > 0) {
-                float groupHeight = Math.min(row.groupHeight(), remaining + row.groupOffset());
-                rows.add(row.copy(row.amount() * reveal, row.groupOffset(), groupHeight));
-            }
-            remaining -= rowHeight;
-        }
-        rows.add(Row.spacing(module, spacingAmount + Math.max(0, remaining) / SETTINGS_SPACING));
-        return rows;
-    }
-
-    private void revealModule(List<Row> block, float visibility, List<Row> rows) {
-        float total = 0;
-        for (Row row : block) total += row.height();
-        float remaining = total * visibility;
-        for (Row row : block) {
-            float height = row.height();
-            float reveal = height > 0 ? Math.clamp(remaining / height, 0, 1) : remaining > 0 ? 1 : 0;
-            if (reveal > 0) {
-                if (row.spacer()) {
-                    rows.add(Row.spacing(row.module(), row.amount() * reveal));
-                } else if (row.setting() == null) {
-                    rows.add(Row.module(row.module(), ROW_HEIGHT, reveal));
-                } else {
-                    float groupHeight = Math.min(row.groupHeight(), remaining + row.groupOffset());
-                    rows.add(row.copy(row.amount() * reveal, row.groupOffset(), groupHeight));
-                }
-            }
-            remaining -= height;
-        }
-    }
-
-    private Map<Setting<?>, Float> revealedVisibility(Module module) {
-        Map<Setting<?>, Float> result = new IdentityHashMap<>();
-        List<Setting<?>> run = new ArrayList<>();
-        for (Setting<?> setting : module.settings()) {
-            float visibility = settingAnimation(setting).visibility;
-            if (visibility > 0 && visibility < 0.999f) {
-                run.add(setting);
-                continue;
-            }
-            revealRun(run, result);
-            if (visibility > 0) result.put(setting, visibility);
-        }
-        revealRun(run, result);
-        return result;
-    }
-
-    private void revealRun(List<Setting<?>> run, Map<Setting<?>, Float> result) {
-        if (run.isEmpty()) return;
-        revealRun(run, result, true);
-        revealRun(run, result, false);
-        run.clear();
-    }
-
-    private void revealRun(List<Setting<?>> run, Map<Setting<?>, Float> result, boolean appearing) {
-        float visibility = 0;
-        float total = 0;
-        for (Setting<?> setting : run) {
-            if (setting.isVisible() != appearing) continue;
-            visibility = Math.max(visibility, settingAnimation(setting).visibility);
-            total += fullSettingHeight(setting);
-        }
-        float remaining = total * visibility;
-        for (Setting<?> setting : run) {
-            if (setting.isVisible() != appearing) continue;
-            float height = fullSettingHeight(setting);
-            float reveal = Math.clamp(remaining / height, 0, 1);
-            if (reveal > 0) result.put(setting, reveal);
-            remaining -= height;
-        }
-    }
-
-    private float fullSettingHeight(Setting<?> setting) {
-        if (setting instanceof ColorSetting color) {
-            return SETTING_ROW_HEIGHT + ClickGuiStyle.PICKER_HEIGHT * settingAnimation(color).dropdown;
-        }
-        if (setting instanceof ChoiceSetting mode && !chips(setting)) {
-            return MODE_LABEL + SETTING_ROW_HEIGHT + mode.choices().size() * SETTING_ROW_HEIGHT * settingAnimation(setting).dropdown;
-        }
-        if (chips(setting)) return CHIP_ROW_HEIGHT;
-        return Row.settingHeight(setting);
-    }
-
-    private List<Row> settingsRows(Module module) {
-        List<Row> rows = new ArrayList<>();
-        List<Row> group = new ArrayList<>();
-        Map<Setting<?>, Float> revealed = revealedVisibility(module);
-        for (Setting<?> setting : module.settings()) {
-            Float shown = revealed.get(setting);
-            if (shown == null) continue;
-            float visibility = shown;
-            if (setting instanceof ColorSetting color) {
-                appendSettingsGroup(rows, group, module);
-                group.clear();
-                group.add(new Row(module, setting, visibility));
-                float reveal = settingAnimation(color).dropdown * visibility;
-                if (reveal > 0) group.add(new Row(module, setting, reveal, 0, 0, false, null, true));
-                appendSettingsGroup(rows, group, module);
-                group.clear();
-            } else if (chips(setting)) {
-                group.add(new Row(module, setting, visibility).sized(CHIP_ROW_HEIGHT));
-            } else if (setting instanceof ChoiceSetting mode) {
-                appendSettingsGroup(rows, group, module);
-                group.clear();
-                group.add(new Row(module, setting, visibility).sized(MODE_LABEL + SETTING_ROW_HEIGHT));
-                float remaining = mode.choices().size() * SETTING_ROW_HEIGHT * settingAnimation(setting).dropdown * visibility;
-                for (String choice : mode.choices()) {
-                    float reveal = Math.clamp(remaining / SETTING_ROW_HEIGHT, 0, 1);
-                    if (reveal > 0) group.add(new Row(module, setting, reveal, 0, 0, false, choice, false));
-                    remaining -= SETTING_ROW_HEIGHT;
-                }
-                appendSettingsGroup(rows, group, module);
-                group.clear();
-            } else {
-                group.add(new Row(module, setting, visibility));
+    private boolean clickColorTool(ColorSetting color, float panelX, float rowY, float x, float y) {
+        float top = ClickGuiWidgets.toolsTop(rowY);
+        if (y < top || y >= top + ClickGuiWidgets.TOOL_HEIGHT) return false;
+        var keyboard = Minecraft.getInstance().keyboardHandler;
+        for (int index = 0; color.dual() && index < 2; index++) {
+            if (inside(x, y, ClickGuiWidgets.colorChipLeft(panelX, index), top, ClickGuiWidgets.TOOL_WIDTH, ClickGuiWidgets.TOOL_HEIGHT)) {
+                color.edit(index);
+                return true;
             }
         }
-        appendSettingsGroup(rows, group, module);
-        return rows;
+        if (inside(x, y, ClickGuiWidgets.rainbowLeft(panelX), top, ClickGuiWidgets.TOOL_WIDTH, ClickGuiWidgets.TOOL_HEIGHT)) {
+            color.toggleRainbow();
+        } else if (inside(x, y, ClickGuiWidgets.copyLeft(panelX), top, ClickGuiWidgets.TOOL_WIDTH, ClickGuiWidgets.TOOL_HEIGHT)) {
+            keyboard.setClipboard(color.displayValue());
+        } else if (inside(x, y, ClickGuiWidgets.pasteLeft(panelX), top, ClickGuiWidgets.TOOL_WIDTH, ClickGuiWidgets.TOOL_HEIGHT)) {
+            pasteColor(color, keyboard.getClipboard());
+        }
+        return true;
     }
 
-    private void appendSettingsGroup(List<Row> rows, List<Row> group, Module module) {
-        if (group.isEmpty()) return;
-        float height = 0;
-        for (Row row : group) height += row.height();
-        if (!rows.isEmpty()) {
-            float visibility = 0;
-            for (Row row : group) visibility = Math.max(visibility, row.amount());
-            float previous = 0;
-            for (int i = rows.size() - 1; i >= 0 && !rows.get(i).spacer(); i--) {
-                previous = Math.max(previous, rows.get(i).amount());
-            }
-            float spacing = SETTINGS_SPACING * Math.min(visibility, previous);
-            float gap = Math.min(SETTINGS_SPACING * previous, height + spacing);
-            float trim = gap - spacing;
-            for (int i = group.size() - 1; i >= 0 && trim > 0; i--) {
-                Row row = group.get(i);
-                float rowHeight = row.height();
-                if (rowHeight <= 0) continue;
-                float cut = Math.min(trim, rowHeight);
-                group.set(i, row.copy(row.amount() * (rowHeight - cut) / rowHeight, 0, 0));
-                trim -= cut;
-                height -= cut;
-            }
-            rows.add(Row.spacing(module, gap / SETTINGS_SPACING));
+    private static void pasteColor(ColorSetting color, String clipboard) {
+        String hex = clipboard.trim().replaceFirst("^(#|0[xX])", "");
+        if (hex.length() != 6) return;
+        try {
+            color.selectRgb(Integer.parseInt(hex, 16));
+        } catch (NumberFormatException ignored) {
         }
-        float offset = 0;
-        for (Row row : group) {
-            rows.add(row.copy(row.amount(), offset, height));
-            offset += row.height();
-        }
-    }
-
-    private float contentHeight(Panel panel, List<Row> rows) {
-        if (rows.isEmpty()) return hasModules(panel) ? 0 : ROW_HEIGHT;
-        float height = 0;
-        for (Row row : rows) height += row.height();
-        return height;
-    }
-
-    private boolean hasModules(Panel panel) {
-        for (Module module : manager.modules()) {
-            if (belongs(panel, module)) return true;
-        }
-        return false;
     }
 
     private float bodyHeight(Panel panel, List<Row> rows) {
-        float limit = Math.max(0, Math.min(maxBodyHeight(), screenHeight() - SCREEN_MARGIN - panel.y));
-        float content = panel.category == Category.CONFIG ? configPanel.contentHeight() : contentHeight(panel, rows);
+        float limit = Math.max(0, Math.min(maxBodyHeight(), screenHeight() - panel.y));
+        float content = panel.category == Category.CONFIG ? configPanel.contentHeight() : layout.contentHeight(panel, rows);
         return Math.min(content, limit);
     }
 
@@ -1194,7 +728,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private float maxScroll(Panel panel, List<Row> rows) {
-        return Math.max(0, contentHeight(panel, rows) - bodyHeight(panel, rows));
+        return Math.max(0, layout.contentHeight(panel, rows) - bodyHeight(panel, rows));
     }
 
     @Override
@@ -1202,10 +736,10 @@ public class ClickGuiScreen extends Screen {
         if (closing) return true;
         float x = guiMouseX(event.x());
         float y = guiMouseY(event.y());
-        stopEditingText();
+        inputs.stopText();
         if (searchVisible()) {
             if (binding == null && search.contains(x, y)) {
-                stopEditingSlider(true);
+                inputs.stopSlider(true);
                 configPanel.unfocus();
                 if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) search.clear();
                 search.focus();
@@ -1213,14 +747,8 @@ public class ClickGuiScreen extends Screen {
             }
             search.unfocus();
         }
-        if (editingSlider != null) {
-            if (inside(x, y, sliderInputLeft - 4, sliderInputCenterY - 10, sliderInputRight - sliderInputLeft + 8, 20)) {
-                sliderClickX = x;
-                sliderEditedAt = System.nanoTime();
-                return true;
-            }
-            stopEditingSlider(true);
-        }
+        if (inputs.clickSlider(x, y)) return true;
+        inputs.stopSlider(true);
         if (binding != null) {
             binding.bindMouse(event.button());
             binding = null;
@@ -1234,11 +762,10 @@ public class ClickGuiScreen extends Screen {
         if (button == InputConstants.MOUSE_BUTTON_LEFT) configPanel.unfocus();
         for (int i = panels.size() - 1; i >= 0; i--) {
             Panel panel = panels.get(i);
-            List<Row> rows = rows(panel);
+            List<Row> rows = layout.rows(panel);
             float height = visibleBodyHeight(panel, rows);
             if (!inside(x, y, panel.x, panel.y - HEADER_HEIGHT, PANEL_WIDTH, HEADER_HEIGHT + height)) continue;
-            panels.remove(i);
-            panels.add(panel);
+            raise(panel);
             if (y < panel.y) {
                 if (button == InputConstants.MOUSE_BUTTON_LEFT && panel.category == Category.SCRIPTS && onReload(panel, x, y)) {
                     reloads++;
@@ -1252,7 +779,7 @@ public class ClickGuiScreen extends Screen {
                         || button == InputConstants.MOUSE_BUTTON_LEFT
                         && Math.abs(x - headerArrowCenter(panel.x)) <= HEADER_ARROW_HALF + 4) {
                     panel.open = !panel.open;
-                } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+                } else if (button == InputConstants.MOUSE_BUTTON_LEFT && !panel.pinned) {
                     draggedPanel = panel;
                     dragX = x - panel.x;
                     dragY = y - panel.y;
@@ -1264,7 +791,15 @@ public class ClickGuiScreen extends Screen {
                 configPanel.mouseClicked(x, y, button);
                 return true;
             }
-            for (Placed placed : placedRows(panel, rows)) {
+            float view = bodyHeight(panel, rows);
+            float content = layout.contentHeight(panel, rows);
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && onScrollbar(x, y, panel.x + PANEL_WIDTH, panel.y, view, content)) {
+                scrolledPanel = panel;
+                scrollGrab = scrollbarGrab(y, panel.y, view, content, panel.scroll);
+                dragScroll(y);
+                return true;
+            }
+            for (ClickGuiRows.Placed placed : ClickGuiRows.placed(panel, rows)) {
                 Row row = placed.row();
                 float rowY = placed.y();
                 if (y >= rowY && y < rowY + row.height()) {
@@ -1283,6 +818,9 @@ public class ClickGuiScreen extends Screen {
         if (row.setting() == null) {
             boolean onArrow = !module.settings().isEmpty() && Math.abs(x - arrowCenter(panel.x)) <= ARROW_HALF + 4;
             if (button == InputConstants.MOUSE_BUTTON_LEFT && !onArrow) {
+                ModuleAnimation animation = animations.module(module);
+                animation.rippleX = Math.clamp((x - panel.x) / PANEL_WIDTH, 0, 1);
+                animation.rippleY = Math.clamp((y - rowY) / ROW_HEIGHT, 0, 1);
                 module.toggle();
             } else if (!module.settings().isEmpty()
                     && (button == InputConstants.MOUSE_BUTTON_RIGHT || button == InputConstants.MOUSE_BUTTON_LEFT)) {
@@ -1292,7 +830,7 @@ public class ClickGuiScreen extends Screen {
         }
         Setting<?> setting = row.setting();
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !expanded.contains(module) || !setting.isVisible()
-                || settingAnimation(setting).visibility <= 0.95f || moduleAnimation(module).open <= 0.95f) {
+                || animations.setting(setting).visibility <= 0.95f || animations.module(module).open <= 0.95f) {
             return;
         }
         if (setting instanceof ColorSetting color) {
@@ -1300,25 +838,26 @@ public class ClickGuiScreen extends Screen {
                 if (!expandedColors.remove(color)) expandedColors.add(color);
                 return;
             }
-            if (settingAnimation(color).dropdown < 0.95f || !expandedColors.contains(color)) return;
+            if (animations.setting(color).dropdown < 0.95f || !expandedColors.contains(color)) return;
+            if (clickColorTool(color, panel.x, rowY, x, y)) return;
             float fieldX = panel.x + EDGE;
-            float hueTop = rowY + 4 + COLOR_FIELD_HEIGHT + HUE_GAP;
-            if (inside(x, y, fieldX, rowY + 4, colorFieldWidth(), COLOR_FIELD_HEIGHT)
-                    || inside(x, y, fieldX, hueTop, colorFieldWidth(), HUE_HEIGHT)) {
+            float hueTop = rowY + 4 + ClickGuiWidgets.COLOR_FIELD_HEIGHT + ClickGuiWidgets.HUE_GAP;
+            if (inside(x, y, fieldX, rowY + 4, ClickGuiWidgets.COLOR_FIELD_WIDTH, ClickGuiWidgets.COLOR_FIELD_HEIGHT)
+                    || inside(x, y, fieldX, hueTop, ClickGuiWidgets.COLOR_FIELD_WIDTH, ClickGuiWidgets.HUE_HEIGHT)) {
                 draggedColor = color;
                 colorPanel = panel;
                 draggingHue = y >= hueTop;
                 updateColor(x, y);
             }
-        } else if (setting instanceof ChoiceSetting mode && chips(setting)) {
+        } else if (setting instanceof ChoiceSetting mode && layout.chips(setting)) {
             for (int chip = 0; chip < mode.choices().size(); chip++) {
-                float chipX = chipLeft(mode, panel.x, chip);
-                if (x >= chipX && x < chipX + chipWidth(mode)) mode.selectChoice(mode.choices().get(chip));
+                float chipX = Chips.left(mode, panel.x, chip);
+                if (x >= chipX && x < chipX + Chips.width(mode)) mode.selectChoice(mode.choices().get(chip));
             }
         } else if (setting instanceof ChoiceSetting mode) {
             if (row.modeChoice() == null) {
                 if (!expandedModes.remove(setting)) expandedModes.add(setting);
-            } else if (settingAnimation(setting).dropdown >= 0.95f && expandedModes.contains(setting)) {
+            } else if (animations.setting(setting).dropdown >= 0.95f && expandedModes.contains(setting)) {
                 mode.selectChoice(row.modeChoice());
                 expandedModes.remove(setting);
             }
@@ -1327,8 +866,9 @@ public class ClickGuiScreen extends Screen {
             capturedBindKey = -1;
             configPanel.unfocus();
         } else if (setting instanceof IntSetting slider && y < rowY + SETTING_ROW_HEIGHT
-                && x >= settingAnimation(slider).valueLeft - 4) {
-            startEditingSlider(slider, x);
+                && x >= animations.setting(slider).valueLeft - 4) {
+            configPanel.unfocus();
+            inputs.startSlider(slider, x);
         } else if (setting instanceof StringSetting text) {
             startEditingText(text);
         } else if (setting instanceof SliderSetting slider) {
@@ -1337,38 +877,15 @@ public class ClickGuiScreen extends Screen {
             updateSlider(x);
         } else {
             setting.cycle();
-            settingAnimation(setting).pulse = 1;
-            settingAnimation(setting).pulseMotion.reset(1);
+            animations.setting(setting).pulse = 1;
+            animations.setting(setting).pulseMotion.reset(1);
         }
-    }
-
-    private void startEditingSlider(IntSetting slider, float clickX) {
-        configPanel.unfocus();
-        editingSlider = slider;
-        sliderInput.setFocused(true);
-        sliderInput.setValue(slider.typedValue());
-        sliderClickX = clickX;
-        sliderEditedAt = System.nanoTime();
-    }
-
-    private void stopEditingSlider(boolean apply) {
-        if (editingSlider == null) return;
-        if (apply) {
-            try {
-                editingSlider.setTyped(Double.parseDouble(sliderInput.getValue()));
-                settingAnimation(editingSlider).pulse = 1;
-                settingAnimation(editingSlider).pulseMotion.reset(1);
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        editingSlider = null;
-        sliderInput.setFocused(false);
     }
 
     private void updateSlider(float x) {
         float target = Math.clamp((x - sliderX - EDGE) / (PANEL_WIDTH - EDGE * 2), 0, 1);
         draggedSlider.setFraction(target);
-        settingAnimation((Setting<?>) draggedSlider).sliderTarget = target;
+        animations.setting((Setting<?>) draggedSlider).sliderTarget = target;
     }
 
     @Override
@@ -1391,14 +908,25 @@ public class ClickGuiScreen extends Screen {
             clampPanel(draggedPanel);
             return true;
         }
-        return false;
+        if (scrolledPanel != null) {
+            dragScroll(y);
+            return true;
+        }
+        return configPanel.dragScroll(y);
+    }
+
+    private void dragScroll(float y) {
+        List<Row> rows = layout.rows(scrolledPanel);
+        float scroll = scrollbarScroll(y, scrollGrab, scrolledPanel.y, bodyHeight(scrolledPanel, rows),
+                layout.contentHeight(scrolledPanel, rows));
+        scrolledPanel.scrolling.set(scroll, maxScroll(scrolledPanel, rows));
     }
 
     private void clampPanel(Panel panel) {
-        float maxX = Math.max(SCREEN_MARGIN, screenWidth() - PANEL_WIDTH - SCREEN_MARGIN);
-        float minY = HEADER_HEIGHT + SCREEN_MARGIN;
-        float maxY = Math.max(minY, screenHeight() - SCREEN_MARGIN);
-        panel.targetX = Math.clamp(panel.targetX, SCREEN_MARGIN, maxX);
+        float maxX = Math.max(0, screenWidth() - PANEL_WIDTH);
+        float minY = HEADER_HEIGHT;
+        float maxY = Math.max(minY, screenHeight());
+        panel.targetX = Math.clamp(panel.targetX, 0, maxX);
         panel.targetY = Math.clamp(panel.targetY, minY, maxY);
     }
 
@@ -1408,8 +936,11 @@ public class ClickGuiScreen extends Screen {
         if (closing) return true;
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (draggedSlider != null) updateSlider(guiMouseX(event.x()));
-        boolean handled = draggedPanel != null || draggedSlider != null || draggedColor != null;
+        boolean configScroll = configPanel.releaseScroll();
+        boolean handled = draggedPanel != null || draggedSlider != null || draggedColor != null
+                || scrolledPanel != null || configScroll;
         draggedPanel = null;
+        scrolledPanel = null;
         draggedSlider = null;
         draggedColor = null;
         colorPanel = null;
@@ -1431,13 +962,13 @@ public class ClickGuiScreen extends Screen {
         float y = guiMouseY(mouseY);
         for (int i = panels.size() - 1; i >= 0; i--) {
             Panel panel = panels.get(i);
-            List<Row> rows = rows(panel);
+            List<Row> rows = layout.rows(panel);
             if (!inside(x, y, panel.x, panel.y, PANEL_WIDTH, visibleBodyHeight(panel, rows))) continue;
             if (!panel.open) return true;
             if (panel.category == Category.CONFIG) {
                 configPanel.mouseScrolled(x, y, vertical);
             } else {
-                panel.targetScroll = Math.clamp(panel.targetScroll - (float) vertical * ROW_HEIGHT * 2, 0, maxScroll(panel, rows));
+                panel.scrolling.push(-(float) vertical * ROW_HEIGHT * 2, maxScroll(panel, rows));
             }
             return true;
         }
@@ -1457,14 +988,6 @@ public class ClickGuiScreen extends Screen {
         return motion.update(target, speed, deltaTime);
     }
 
-    private ModuleAnimation moduleAnimation(Module module) {
-        return moduleAnimations.computeIfAbsent(module, key -> new ModuleAnimation(module.isEnabled()));
-    }
-
-    private SettingAnimation settingAnimation(Setting<?> setting) {
-        return settingAnimations.computeIfAbsent(setting, SettingAnimation::new);
-    }
-
     public void tickClosedAnimations() {
         if (open) return;
         deltaTime = clock.nextDelta();
@@ -1473,32 +996,39 @@ public class ClickGuiScreen extends Screen {
 
     private void updateAnimations() {
         for (Module module : manager.modules()) {
-            ModuleAnimation animation = moduleAnimation(module);
+            ModuleAnimation animation = animations.module(module);
             if (!open) animation.hover = animate(animation.hoverMotion, 0, 18);
             animation.open = Math.clamp(animation.openMotion.update(expanded.contains(module) ? 1 : 0, 28, 1, deltaTime), 0, 1);
             boolean match = !searchVisible() || search.matches(module);
             animation.shown = Math.clamp(animate(animation.shownMotion, match ? 1 : 0, 28), 0, 1);
             animation.enabled = animation.enabledMotion.update(module.isEnabled() ? 1 : 0, 20, 1, deltaTime);
+            animation.updateRipples(module.isEnabled(), deltaTime / RIPPLE_SECONDS);
             for (Setting<?> setting : module.settings()) {
                 updateSettingAnimation(setting);
             }
         }
         boolean resizing = resizeScale != targetResizeScale;
         for (Panel panel : panels) {
-            boolean moving = resizing || panel == draggedPanel;
-            panel.x = moving ? panel.targetX : snapToPixel(panel.targetX);
-            panel.y = moving ? panel.targetY : snapToPixel(panel.targetY);
             panel.amount = animateLayout(panel.amountMotion, panel.open ? 1 : 0, 20);
-            float maximum = maxScroll(panel, rows(panel));
-            panel.targetScroll = Math.clamp(panel.targetScroll, 0, maximum);
-            float scroll = Math.clamp(animate(panel.scrollMotion, panel.targetScroll, 20), 0, maximum);
-            if (scroll != panel.scrollMotion.value()) panel.scrollMotion.reset(scroll);
-            panel.scroll = resizing || scroll != panel.targetScroll ? scroll : snapToPixel(scroll);
+            panel.pin = Math.clamp(animate(panel.pinMotion, panel.pinned ? 1 : 0, 20), 0, 1);
+            float scroll = panel.scrolling.update(maxScroll(panel, layout.rows(panel)), deltaTime);
+            boolean moving = resizing || panel == draggedPanel || !panel.scrolling.resting()
+                    || panel.category == Category.CONFIG && configPanel.moving();
+            if (moving) panel.settleMotion.reset(0);
+            else panel.settleMotion.update(1, 24, deltaTime);
+            panel.settle = panel.settleMotion.value();
+            panel.x = settled(panel.targetX, panel.settle);
+            panel.y = settled(panel.targetY, panel.settle);
+            panel.scroll = settled(scroll, panel.settle);
         }
     }
 
+    private float settled(float value, float settle) {
+        return value + (snapToPixel(value) - value) * settle;
+    }
+
     private void updateSettingAnimation(Setting<?> setting) {
-        SettingAnimation state = settingAnimation(setting);
+        SettingAnimation state = animations.setting(setting);
         state.visibility = Math.clamp(animate(state.visibilityMotion, setting.isVisible() ? 1 : 0, 28), 0, 1);
         if (!setting.isVisible()) {
             expandedModes.remove(setting);
@@ -1523,6 +1053,7 @@ public class ClickGuiScreen extends Screen {
         if (setting instanceof SliderSetting slider) {
             float target = draggedSlider == slider ? state.sliderTarget : slider.fraction();
             state.fraction = state.fractionMotion.update(target, draggedSlider == slider ? 32 : 26, deltaTime);
+            state.grab = Math.clamp(animate(state.grabMotion, draggedSlider == slider ? 1 : 0, 24), 0, 1);
         }
         if (setting instanceof ColorSetting color) {
             state.hue = animate(state.hueMotion, color.hue(), 24);
@@ -1595,7 +1126,7 @@ public class ClickGuiScreen extends Screen {
     private Panel panelAt(float x, float y) {
         for (int i = panels.size() - 1; i >= 0; i--) {
             Panel panel = panels.get(i);
-            if (inside(x, y, panel.x, panel.y - HEADER_HEIGHT, PANEL_WIDTH, HEADER_HEIGHT + visibleBodyHeight(panel, rows(panel)))) {
+            if (inside(x, y, panel.x, panel.y - HEADER_HEIGHT, PANEL_WIDTH, HEADER_HEIGHT + visibleBodyHeight(panel, layout.rows(panel)))) {
                 return panel;
             }
         }
@@ -1618,6 +1149,8 @@ public class ClickGuiScreen extends Screen {
 
     private void releaseDrags() {
         draggedPanel = null;
+        scrolledPanel = null;
+        configPanel.releaseScroll();
         draggedSlider = null;
         draggedColor = null;
         colorPanel = null;
@@ -1662,18 +1195,22 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public void removed() {
-        stopEditingSlider(false);
-        stopEditingText();
+        inputs.stopSlider(false);
+        inputs.stopText();
         if (search != null) search.reset();
         capturedBindKey = -1;
         configPanel.unfocus();
+        releaseDrags();
+        if (!detached) resetClosed();
+        super.removed();
+    }
+
+    private void resetClosed() {
         open = false;
         closing = false;
         afterClose = null;
         windowPop.reset(0);
-        releaseDrags();
         if (owner != null) owner.setEnabled(false);
-        super.removed();
     }
 
     public boolean reopen() {
@@ -1688,7 +1225,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     public boolean isTyping() {
-        return binding != null || capturedBindKey != -1 || editingSlider != null || editingText != null
+        return binding != null || capturedBindKey != -1 || inputs != null && inputs.typing()
                 || search != null && search.focused()
                 || configPanel != null && configPanel.focused();
     }
@@ -1697,32 +1234,15 @@ public class ClickGuiScreen extends Screen {
         return open;
     }
 
+    public boolean isClosing() {
+        return closing;
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (closing) return true;
         if (event.key() == capturedBindKey) return true;
-        if (editingText != null) {
-            if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN
-                    || event.key() == InputConstants.KEY_NUMPADENTER) {
-                stopEditingText();
-            } else {
-                var field = textField(editingText);
-                field.box().keyPressed(event);
-                field.input().edited();
-            }
-            return true;
-        }
-        if (editingSlider != null) {
-            if (event.key() == InputConstants.KEY_ESCAPE) {
-                stopEditingSlider(false);
-            } else if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
-                stopEditingSlider(true);
-            } else {
-                sliderInput.keyPressed(event);
-                sliderEditedAt = System.nanoTime();
-            }
-            return true;
-        }
+        if (inputs.keyPressed(event)) return true;
         if (binding != null) {
             capturedBindKey = event.key();
             boolean escape = event.key() == InputConstants.KEY_ESCAPE;
@@ -1758,13 +1278,7 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean charTyped(CharacterEvent event) {
         if (closing || binding != null || capturedBindKey != -1) return true;
-        int typed = event.codepoint();
-        if (editingText != null) return textField(editingText).box().charTyped(event);
-        if (editingSlider != null) {
-            if (!Character.isDigit(typed) && typed != '.' && typed != '-' && typed != '+') return true;
-            sliderEditedAt = System.nanoTime();
-            return sliderInput.charTyped(event);
-        }
+        if (inputs.typing()) return inputs.charTyped(event);
         if (configPanel.focused()) return configPanel.charTyped(event);
         if (searchVisible() && search.focused()) return search.charTyped(event);
         return super.charTyped(event);

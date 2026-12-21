@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
@@ -15,9 +16,7 @@ import net.minecraft.resources.Identifier;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import net.minecraft.util.ARGB;
 
@@ -43,18 +42,20 @@ public final class CapeTexture {
     private static final int LOGO_WIDTH = 840;
     private static final int LOGO_HEIGHT = 518;
     private static final float LOGO_FILL = 0.78f;
-    private static final Map<Theme, ClientAsset.Texture> TEXTURES = new EnumMap<>(Theme.class);
     private static final Map<String, ClientAsset.Texture> IMAGES = new HashMap<>();
     private static final Map<String, Clip> CLIPS = new HashMap<>();
     private static final int FACE_WIDTH = 10 * SCALE;
     private static final int FACE_HEIGHT = 16 * SCALE;
     private static final int CLIP_BACKGROUND = 0xFF1A1A1A;
+    private static Accent accent;
 
     private CapeTexture() {
     }
 
-    public static ClientAsset.Texture texture(Theme theme) {
-        return TEXTURES.computeIfAbsent(theme, CapeTexture::create);
+    public static ClientAsset.Texture paradox(int primary, int secondary, int header) {
+        if (accent == null) accent = new Accent(logoPixels(), primary, secondary, header);
+        accent.show(primary, secondary, header);
+        return accent.asset;
     }
 
     public static ClientAsset.Texture image(String name) {
@@ -67,15 +68,12 @@ public final class CapeTexture {
         return clip.asset;
     }
 
-    public static boolean owns(Identifier texture) {
-        return texture != null && texture.getNamespace().equals(Paradox.id("cape").getNamespace());
+    public static void mipped(Identifier id, int[] pixels, int width, int height) {
+        new MippedTexture(id, pixels, width, height);
     }
 
-    private static ClientAsset.Texture create(Theme theme) {
-        int[] pixels = paint(theme, logoPixels());
-        Identifier id = Paradox.id("cape/" + theme.name().toLowerCase(Locale.ROOT));
-        Minecraft.getInstance().getTextureManager().register(id, new MippedTexture(id, pixels, PAINT_WIDTH, PAINT_HEIGHT));
-        return new ClientAsset.ResourceTexture(id, id);
+    public static boolean owns(Identifier texture) {
+        return texture != null && texture.getNamespace().equals(Paradox.id("cape").getNamespace());
     }
 
     private static int[] logoPixels() {
@@ -89,8 +87,10 @@ public final class CapeTexture {
 
     private static ClientAsset.Texture load(String name) {
         Identifier id = Paradox.id("cape/" + name);
-        try (var input = Minecraft.getInstance().getResourceManager().open(Paradox.id("cape/" + name + ".png"))) {
-            return register(id, NativeImage.read(input));
+        try (var input = Minecraft.getInstance().getResourceManager().open(Paradox.id("cape/" + name + ".png"));
+             var image = NativeImage.read(input)) {
+            register(id, image, FilterMode.LINEAR);
+            return new ClientAsset.ResourceTexture(id, id);
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
@@ -216,6 +216,103 @@ public final class CapeTexture {
         }
     }
 
+    private static final class Accent {
+        private static final long REPAINT_NANOS = 66_000_000L;
+        private static final int FACE_X = PAINT_SCALE;
+        private static final int FACE_Y = PAINT_SCALE;
+        private static final int BACK_OFFSET = 11 * PAINT_SCALE;
+        private static final int FACE_PIXELS_WIDTH = 10 * PAINT_SCALE;
+        private static final int FACE_PIXELS_HEIGHT = 16 * PAINT_SCALE;
+        private static final int REGION_WIDTH = BACK_OFFSET + FACE_PIXELS_WIDTH;
+        private final ClientAsset.Texture asset;
+        private final MippedTexture texture;
+        private final float[] glow;
+        private final float[] mark;
+        private int primary;
+        private int secondary;
+        private int header;
+        private long paintedAt;
+
+        private Accent(int[] logo, int primary, int secondary, int header) {
+            mark = logoMask(logo);
+            glow = glowMask();
+            int[] pixels = new int[PAINT_WIDTH * PAINT_HEIGHT];
+            Arrays.fill(pixels, header);
+            int[] region = region(primary, secondary, header);
+            for (int y = 0; y < FACE_PIXELS_HEIGHT; y++) {
+                System.arraycopy(region, y * REGION_WIDTH, pixels, FACE_X + (FACE_Y + y) * PAINT_WIDTH, REGION_WIDTH);
+            }
+            Identifier id = Paradox.id("cape/paradox");
+            texture = new MippedTexture(id, pixels, PAINT_WIDTH, PAINT_HEIGHT);
+            asset = new ClientAsset.ResourceTexture(id, id);
+            remember(primary, secondary, header);
+        }
+
+        private void show(int primary, int secondary, int header) {
+            if (primary == this.primary && secondary == this.secondary && header == this.header) return;
+            if (System.nanoTime() - paintedAt < REPAINT_NANOS) return;
+            texture.upload(region(primary, secondary, header), FACE_X, FACE_Y, REGION_WIDTH, FACE_PIXELS_HEIGHT);
+            remember(primary, secondary, header);
+        }
+
+        private void remember(int primary, int secondary, int header) {
+            this.primary = primary;
+            this.secondary = secondary;
+            this.header = header;
+            paintedAt = System.nanoTime();
+        }
+
+        private int[] region(int primary, int secondary, int header) {
+            int[] region = new int[REGION_WIDTH * FACE_PIXELS_HEIGHT];
+            Arrays.fill(region, header);
+            int[] waves = new int[FACE_PIXELS_WIDTH];
+            for (int x = 0; x < FACE_PIXELS_WIDTH; x++) {
+                waves[x] = ThemeColors.wave(primary, secondary, x * 80f / FACE_PIXELS_WIDTH, 0);
+            }
+            for (int y = 0; y < FACE_PIXELS_HEIGHT; y++) {
+                for (int x = 0; x < FACE_PIXELS_WIDTH; x++) {
+                    int index = x + y * FACE_PIXELS_WIDTH;
+                    int base = ARGB.opaque(ARGB.srgbLerp(glow[index], header, waves[x]));
+                    int color = ARGB.opaque(ARGB.srgbLerp(mark[index], base, waves[x]));
+                    region[x + y * REGION_WIDTH] = color;
+                    region[BACK_OFFSET + x + y * REGION_WIDTH] = color;
+                }
+            }
+            return region;
+        }
+
+        private static float[] logoMask(int[] logo) {
+            float[] mask = new float[FACE_PIXELS_WIDTH * FACE_PIXELS_HEIGHT];
+            float logoWidth = FACE_PIXELS_WIDTH * LOGO_FILL;
+            float logoHeight = logoWidth * LOGO_HEIGHT / LOGO_WIDTH;
+            drawLogo(mask, FACE_PIXELS_WIDTH, FACE_PIXELS_HEIGHT, logo, (FACE_PIXELS_WIDTH - logoWidth) / 2,
+                    (FACE_PIXELS_HEIGHT - logoHeight) / 2, logoWidth, logoHeight);
+            return mask;
+        }
+
+        private static float[] glowMask() {
+            int paddedWidth = FACE_PIXELS_WIDTH + GLOW_PADDING * 2;
+            int paddedHeight = FACE_PIXELS_HEIGHT + GLOW_PADDING * 2;
+            float[] outside = new float[paddedWidth * paddedHeight];
+            Arrays.fill(outside, 1);
+            for (int y = 0; y < FACE_PIXELS_HEIGHT; y++) {
+                Arrays.fill(outside, GLOW_PADDING + (y + GLOW_PADDING) * paddedWidth,
+                        GLOW_PADDING + FACE_PIXELS_WIDTH + (y + GLOW_PADDING) * paddedWidth, 0);
+            }
+            float[] glow = blur(outside, paddedWidth, paddedHeight, GLOW_RADIUS);
+            float[] line = blur(outside, paddedWidth, paddedHeight, RIM_RADIUS);
+            float[] mask = new float[FACE_PIXELS_WIDTH * FACE_PIXELS_HEIGHT];
+            for (int y = 0; y < FACE_PIXELS_HEIGHT; y++) {
+                for (int x = 0; x < FACE_PIXELS_WIDTH; x++) {
+                    int padded = x + GLOW_PADDING + (y + GLOW_PADDING) * paddedWidth;
+                    float rim = Math.clamp((line[padded] - 0.14f) / 0.1f, 0, 1);
+                    mask[x + y * FACE_PIXELS_WIDTH] = Math.min(1, Math.max(rim, glow[padded] * GLOW_STRENGTH));
+                }
+            }
+            return mask;
+        }
+    }
+
     private static final class Clip {
         private static final int BLEND_STEPS = 32;
         private final ClientAsset.Texture asset;
@@ -230,6 +327,7 @@ public final class CapeTexture {
         private Clip(ClientAsset.Texture asset, TextureResources texture, NativeImage target, NativeImage sheet, int columns, int frames) {
             this.asset = asset;
             this.texture = texture;
+            this.target = target;
             this.sheet = sheet.getPixels();
             this.sheetWidth = sheet.getWidth();
             this.columns = columns;
@@ -248,7 +346,6 @@ public final class CapeTexture {
             int fromY = frame / columns * FACE_HEIGHT;
             int toX = next % columns * FACE_WIDTH;
             int toY = next / columns * FACE_HEIGHT;
-            NativeImage target = texture.getPixels();
             for (int y = 0; y < FACE_HEIGHT; y++) {
                 int fromRow = (fromY + y) * sheetWidth + fromX;
                 int toRow = (toY + y) * sheetWidth + toX;

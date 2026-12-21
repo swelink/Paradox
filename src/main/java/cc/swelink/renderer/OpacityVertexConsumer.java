@@ -2,7 +2,7 @@ package cc.swelink.renderer;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-record OpacityVertexConsumer(VertexConsumer delegate, float opacity) implements VertexConsumer {
+public record OpacityVertexConsumer(VertexConsumer delegate, float opacity) implements VertexConsumer {
     @Override
     public VertexConsumer addVertex(float x, float y, float z) {
         delegate.addVertex(x, y, z);

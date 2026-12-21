@@ -25,11 +25,11 @@ public final class ClipStack implements AutoCloseable {
     }
 
     public Scope push(float x, float y, float width, float height) {
-        return push(x, y, width, height, 0, false);
+        return push(x, y, width, height, 0);
     }
 
     public Scope pushRounded(float x, float y, float width, float height, float radius) {
-        return push(x, y, width, height, radius, false);
+        return push(x, y, width, height, radius);
     }
 
     List<QuadClip.Shape> shapes() {
@@ -47,17 +47,13 @@ public final class ClipStack implements AutoCloseable {
                 Math.min(radius * scale, Math.min(Math.abs(bottomRight.x - topLeft.x), Math.abs(bottomRight.y - topLeft.y)) / 2));
     }
 
-    private Scope push(float x, float y, float width, float height, float radius, boolean covering) {
+    private Scope push(float x, float y, float width, float height, float radius) {
         var shape = screenShape(x, y, Math.max(0, width), Math.max(0, height), radius);
         shapes.add(shape);
-        float x1 = shape.left();
-        float y1 = shape.top();
-        float x2 = shape.right();
-        float y2 = shape.bottom();
-        int left = covering ? (int) Math.floor(x1) : Math.round(x1);
-        int top = covering ? (int) Math.floor(y1) : Math.round(y1);
-        int right = covering ? (int) Math.ceil(x2) : Math.round(x2);
-        int bottom = covering ? (int) Math.ceil(y2) : Math.round(y2);
+        int left = (int) Math.floor(shape.left());
+        int top = (int) Math.floor(shape.top());
+        int right = (int) Math.ceil(shape.right());
+        int bottom = (int) Math.ceil(shape.bottom());
         GuiGraphicsAccess.of(graphics).paradox$pushScissor(new ScreenRectangle(left, top, right - left, bottom - top));
         return new Scope(++depth);
     }

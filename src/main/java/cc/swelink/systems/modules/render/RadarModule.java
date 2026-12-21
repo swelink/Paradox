@@ -10,6 +10,7 @@ import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.hud.HudPlacement;
+import cc.swelink.utils.player.Gameplay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -31,7 +32,7 @@ public final class RadarModule extends Module {
 
     public void render(Minecraft client, GuiGraphicsExtractor graphics) {
         if (!isEnabled() || client.player == null || client.level == null || client.gui.hud.isHidden()
-                || client.gui.screen() != null) return;
+                || Gameplay.screen(client) != null) return;
         var camera = client.gameRenderer.mainCamera();
         if (camera.isPanoramicMode()) return;
         float scale = HudPlacement.scale(client);

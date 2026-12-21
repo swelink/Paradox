@@ -76,7 +76,7 @@ public final class TextRenderer {
     record Bounds(float left, float top, float right, float bottom) {
     }
 
-    record Layout(FontAtlas font, List<Quad> glyphs, Metrics metrics, Bounds bounds) {
+    record Layout(FontAtlas font, List<Quad> glyphs, Metrics metrics, Bounds bounds, float baseline) {
     }
 
     private record Key(String text, float size, float wrap, Family family, Font font) {
@@ -199,7 +199,7 @@ public final class TextRenderer {
 
     private Layout layout(String text, float size, float wrap) {
         if (text == null || !validSize(size) || !(wrap > 0)) {
-            return new Layout(null, List.of(), new Metrics(0, 0), new Bounds(0, 0, 0, 0));
+            return new Layout(null, List.of(), new Metrics(0, 0), new Bounds(0, 0, 0, 0), 0);
         }
         synchronized (TextRenderer.class) {
             return CACHE.computeIfAbsent(new Key(text, size, wrap, family, font), TextRenderer::createLayout);
@@ -284,7 +284,8 @@ public final class TextRenderer {
             previous = codePoint;
         }
         Bounds bounds = quads.isEmpty() ? new Bounds(0, 0, 0, 0) : new Bounds(left, top, right, bottom);
-        return new Layout(font, List.copyOf(quads), new Metrics(Math.max(width, x), codePoints.length == 0 ? 0 : y + lineHeight), bounds);
+        return new Layout(font, List.copyOf(quads), new Metrics(Math.max(width, x), codePoints.length == 0 ? 0 : y + lineHeight), bounds,
+                font.ascent * scale);
     }
 
     private static Quad createQuad(FontAtlas font, FontAtlas.Glyph glyph, float x, float y, float scale) {

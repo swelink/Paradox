@@ -46,6 +46,7 @@ public final class HudEditorScreen extends Screen {
     protected void init() {
         overlay.init(width, height);
         hudPanel.init(width, height);
+        ClickGuiScreen.fitBehind(ClickGuiScreen.behind(returnTo), width, height);
     }
 
     @Override
@@ -53,11 +54,14 @@ public final class HudEditorScreen extends Screen {
         super.resize(width, height);
         overlay.resize(width, height);
         hudPanel.resize(width, height);
+        ClickGuiScreen.fitBehind(ClickGuiScreen.behind(returnTo), width, height);
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (minecraft.level == null) extractPanorama(graphics, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        if (!ClickGuiScreen.extractBehind(graphics, ClickGuiScreen.behind(returnTo)) && minecraft.level == null) {
+            extractPanorama(graphics);
+        }
     }
 
     public static void drawGrid(Minecraft client, GuiGraphicsExtractor graphics) {
@@ -66,16 +70,18 @@ public final class HudEditorScreen extends Screen {
         float line = 1 / Math.max(client.getWindow().getGuiScale() * scale, 0.0001f);
         int minor = ARGB.color(18, 255, 255, 255);
         int major = ARGB.color(40, Paradox.MODULES.get(ClickGuiModule.class).accentColor());
-        int columns = (int) Math.ceil(viewport.width() / HudPlacement.GRID);
-        int rows = (int) Math.ceil(viewport.height() / HudPlacement.GRID);
+        float cellX = HudPlacement.gridCell(viewport.width());
+        float cellY = HudPlacement.gridCell(viewport.height());
+        int columns = Math.round(viewport.width() / cellX);
+        int rows = Math.round(viewport.height() / cellY);
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale);
         try (Renderer2D renderer = new Renderer2D(graphics)) {
             for (int i = 1; i < columns; i++) {
-                renderer.fill(i * HudPlacement.GRID, 0, line, viewport.height(), i % 4 == 0 ? major : minor);
+                renderer.fill(i * cellX, 0, line, viewport.height(), (i - columns / 2) % 4 == 0 ? major : minor);
             }
             for (int i = 1; i < rows; i++) {
-                renderer.fill(0, i * HudPlacement.GRID, viewport.width(), line, i % 4 == 0 ? major : minor);
+                renderer.fill(0, i * cellY, viewport.width(), line, (i - rows / 2) % 4 == 0 ? major : minor);
             }
         } finally {
             graphics.pose().popMatrix();

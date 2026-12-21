@@ -6,6 +6,7 @@ import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
+import cc.swelink.utils.player.Gameplay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -71,7 +72,7 @@ public final class FreecamModule extends Module {
         health = player.getHealth();
         previous = position;
         var options = client.options;
-        boolean typing = client.gui.screen() != null;
+        boolean typing = Gameplay.screen(client) != null;
         double forward = typing ? 0 : (options.keyUp.isDown() ? 1 : 0) - (options.keyDown.isDown() ? 1 : 0);
         double sideways = typing ? 0 : (options.keyLeft.isDown() ? 1 : 0) - (options.keyRight.isDown() ? 1 : 0);
         double vertical = typing ? 0 : (options.keyJump.isDown() ? 1 : 0) - (options.keyShift.isDown() ? 1 : 0);

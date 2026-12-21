@@ -22,6 +22,7 @@ import net.minecraft.resources.Identifier;
 import java.util.Locale;
 
 final class SearchIsland {
+    private static final Identifier ICON = Paradox.id("icons/clickgui/search.png");
     private static final float SCALE = 40f / 30f;
     private static final float HEIGHT = 30 * SCALE;
     private static final float RADIUS = HEIGHT / 2;
@@ -33,7 +34,6 @@ final class SearchIsland {
     private static final float PADDING = UiTokens.SPACE_M * SCALE;
     private static final float ACTIVE_WIDTH = 300;
     private static final float BOTTOM_MARGIN = 16;
-    private static final Identifier ICON = Paradox.id("icons/clickgui/search.png");
     private static final String PLACEHOLDER = "Search";
 
     private final EditBox box;

@@ -4,6 +4,10 @@ import cc.swelink.renderer.UiTokens;
 import static cc.swelink.gui.screens.ClickGuiDraw.fitLabel;
 import static cc.swelink.gui.screens.ClickGuiDraw.label;
 import static cc.swelink.gui.screens.ClickGuiDraw.mix;
+import static cc.swelink.gui.screens.ClickGuiDraw.onScrollbar;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbar;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbarGrab;
+import static cc.swelink.gui.screens.ClickGuiDraw.scrollbarScroll;
 
 import cc.swelink.Paradox;
 import cc.swelink.renderer.FrameClock;
@@ -22,9 +26,10 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleUnaryOperator;
 
 public final class ConfigPanel {
-    static final float ROW_HEIGHT = 28;
+    static final float ROW_HEIGHT = ClickGuiStyle.ROW_HEIGHT;
     private static final float EDGE = ClickGuiStyle.EDGE;
     private static final float FONT = ClickGuiStyle.MODULE_FONT_SIZE;
     private static final float ACTION_FONT = UiTokens.TEXT_CAPTION;
@@ -34,7 +39,9 @@ public final class ConfigPanel {
     private static final int DELETE_COLOR = 0xFFFF6B6B;
     private static final String[] ACTIONS = {"Save", "Delete"};
     private final AnimatedInput text = new AnimatedInput();
-    private final SpringAnimation scrollMotion = new SpringAnimation();
+    private final MomentumScroll scrolling = new MomentumScroll();
+    private final SpringAnimation scrollbarMotion = new SpringAnimation();
+    private final SpringAnimation scrollbarHover = new SpringAnimation();
     private final Map<String, SpringAnimation> hovers = new HashMap<>();
     private final FrameClock clock = new FrameClock();
     private final EditBox name;
@@ -45,8 +52,9 @@ public final class ConfigPanel {
     private long lastRefresh;
     private boolean error;
     private boolean focused;
-    private float targetScroll;
     private float scroll;
+    private float scrollGrab;
+    private boolean draggingScroll;
     private float delta;
     private float x;
     private float y;
@@ -82,7 +90,7 @@ public final class ConfigPanel {
         lastRefresh = System.nanoTime();
         try {
             configs = Paradox.CONFIGS.list();
-            targetScroll = Math.clamp(targetScroll, 0, maxScroll());
+            scrolling.clamp(maxScroll());
             scroll = Math.clamp(scroll, 0, maxScroll());
         } catch (IOException failure) {
             message(failure.getMessage(), true);
@@ -94,26 +102,31 @@ public final class ConfigPanel {
     }
 
     public void render(Renderer2D renderer, float x, float y, float width, float height,
-                       float mouseX, float mouseY, int accent) {
+                       float mouseX, float mouseY, int accent, DoubleUnaryOperator settle) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
         delta = clock.nextDelta();
         if (System.nanoTime() - lastRefresh >= 2_000_000_000L) refresh();
-        targetScroll = Math.clamp(targetScroll, 0, maxScroll());
-        scroll = Math.clamp(scrollMotion.update(targetScroll, 20, delta), 0, maxScroll());
+        scroll = (float) settle.applyAsDouble(scrolling.update(maxScroll(), delta));
         drawCreateRow(renderer, mouseX, mouseY, accent);
         float listY = listTop();
         float listHeight = listHeight();
         actionBounds.clear();
         try (var clip = renderer.clips.push(x, listY, width, listHeight)) {
             boolean inList = contains(mouseX, mouseY, x, listY, width, listHeight);
+            float content = configs.size() * ROW_HEIGHT;
+            boolean grabbed = draggingScroll || onScrollbar(mouseX, mouseY, x + width, listY, listHeight, content);
+            boolean rowsHovered = inList && !grabbed;
             for (int i = 0; i < configs.size(); i++) {
                 float rowY = listY + i * ROW_HEIGHT - scroll;
                 if (rowY + ROW_HEIGHT < listY || rowY > listY + listHeight) continue;
-                drawConfigRow(renderer, configs.get(i), rowY, inList ? mouseX : -10000, inList ? mouseY : -10000);
+                drawConfigRow(renderer, configs.get(i), rowY, rowsHovered ? mouseX : -10000, rowsHovered ? mouseY : -10000);
             }
+            float shown = Math.clamp(scrollbarMotion.update(inList || !scrolling.resting() || draggingScroll ? 1 : 0, 18, delta), 0, 1);
+            float hover = Math.clamp(scrollbarHover.update(grabbed ? 1 : 0, 20, delta), 0, 1);
+            scrollbar(renderer, x + width, listY, listHeight, content, scroll, shown, hover);
         }
         if (statusVisible()) {
             label(renderer, fitLabel(renderer, status, STATUS_FONT, width - EDGE * 2), x + EDGE,
@@ -166,6 +179,10 @@ public final class ConfigPanel {
         return Math.clamp(hovers.computeIfAbsent(id, ignored -> new SpringAnimation()).update(hovered ? 1 : 0, 24, delta), 0, 1);
     }
 
+    boolean moving() {
+        return !scrolling.resting() || draggingScroll;
+    }
+
     public boolean focused() {
         return focused;
     }
@@ -196,7 +213,14 @@ public final class ConfigPanel {
         unfocus();
         float listY = listTop();
         if (!contains(mouseX, mouseY, x, listY, width, listHeight())) return true;
-        int index = (int) ((mouseY - listY + scroll) / ROW_HEIGHT);
+        float content = configs.size() * ROW_HEIGHT;
+        if (onScrollbar(mouseX, mouseY, x + width, listY, listHeight(), content)) {
+            draggingScroll = true;
+            scrollGrab = scrollbarGrab(mouseY, listY, listHeight(), content, scroll);
+            dragScroll(mouseY);
+            return true;
+        }
+        int index = (int) Math.floor((mouseY - listY + scroll) / ROW_HEIGHT);
         if (index < 0 || index >= configs.size()) return true;
         String config = configs.get(index);
         for (String action : ACTIONS) {
@@ -210,9 +234,21 @@ public final class ConfigPanel {
         return true;
     }
 
+    public boolean dragScroll(float mouseY) {
+        if (!draggingScroll) return false;
+        scrolling.set(scrollbarScroll(mouseY, scrollGrab, listTop(), listHeight(), configs.size() * ROW_HEIGHT), maxScroll());
+        return true;
+    }
+
+    public boolean releaseScroll() {
+        boolean was = draggingScroll;
+        draggingScroll = false;
+        return was;
+    }
+
     public boolean mouseScrolled(float mouseX, float mouseY, double amount) {
         if (!contains(mouseX, mouseY, x, listTop(), width, listHeight())) return false;
-        targetScroll = Math.clamp(targetScroll - (float) amount * ROW_HEIGHT, 0, maxScroll());
+        scrolling.push(-(float) amount * ROW_HEIGHT, maxScroll());
         return true;
     }
 

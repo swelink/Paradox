@@ -24,6 +24,7 @@ public final class Renderer2D implements AutoCloseable {
     public final ClipStack clips;
     public final BlurRenderer blur = BlurRenderer.INSTANCE;
     private boolean closed;
+    private Runnable afterContent;
     private float opacity = 1;
 
     public Renderer2D(GuiGraphicsExtractor graphics) {
@@ -48,6 +49,10 @@ public final class Renderer2D implements AutoCloseable {
 
     public float opacity() {
         return opacity;
+    }
+
+    public void afterContent(Runnable action) {
+        afterContent = action;
     }
 
     public OpacityScope pushOpacity(float factor) {
@@ -200,6 +205,7 @@ public final class Renderer2D implements AutoCloseable {
     public void close() {
         if (!closed) {
             clips.close();
+            if (afterContent != null) afterContent.run();
             closed = true;
         }
     }

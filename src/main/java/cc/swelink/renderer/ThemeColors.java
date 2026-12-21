@@ -9,11 +9,11 @@ public final class ThemeColors {
     }
 
     public static int primary() {
-        return theme().primary;
+        return Paradox.MODULES.get(ClickGuiModule.class).primary();
     }
 
     public static int secondary() {
-        return theme().secondary;
+        return Paradox.MODULES.get(ClickGuiModule.class).secondary();
     }
 
     public static int hudPanel() {

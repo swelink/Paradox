@@ -27,6 +27,11 @@ float roundedSlice(vec2 point, vec2 extent, vec4 radii, float sigma, float x) {
     return (vertical.x - vertical.y) * 0.39894228 * exp(-0.5 * offset * offset) / sigma;
 }
 float roundedGaussian(vec2 point, vec2 extent, vec4 radii, float sigma) {
+    float radius = min(radii.x, min(extent.x, extent.y) * 0.5);
+    vec2 inner = abs(point - extent * 0.5) - (extent * 0.5 - radius);
+    float edge = length(max(inner, 0.0)) + min(max(inner.x, inner.y), 0.0) - radius;
+    if (edge < -sigma * 4.0) return 1.0;
+    if (edge > sigma * 4.0) return 0.0;
     if (max(max(radii.x, radii.y), max(radii.z, radii.w)) == 0.0) {
         vec2 integral = gaussianCdf(point / sigma) - gaussianCdf((point - extent) / sigma);
         return clamp(integral.x * integral.y, 0.0, 1.0);
@@ -94,19 +99,8 @@ float shapeDistance(vec2 p, int kind) {
     return distance;
 }
 float coverage(vec2 p, int kind, vec2 dx, vec2 dy) {
-    float reach = max(length(dx) + length(dy), 0.0001);
-    float center = shapeDistance(p, kind);
-    if (center >= reach) return 0.0;
-    if (center <= -reach) return 1.0;
-    float soft = 0.125 * max(max(length(dx), length(dy)), 0.0001);
-    float sum = 0.0;
-    for (int y = 0; y < 4; y++) {
-        for (int x = 0; x < 4; x++) {
-            vec2 offset = (float(x) - 1.5) * 0.25 * dx + (float(y) - 1.5) * 0.25 * dy;
-            sum += smoothstep(soft, -soft, shapeDistance(p + offset, kind));
-        }
-    }
-    return sum * 0.0625;
+    float pixel = max(length(vec2(length(dx), length(dy))) * 0.70710678, 0.0001);
+    return clamp(0.5 - shapeDistance(p, kind) / pixel, 0.0, 1.0);
 }
 void main() {
     int kind = int(params.w + 0.5);

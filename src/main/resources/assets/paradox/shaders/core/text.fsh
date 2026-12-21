@@ -25,6 +25,9 @@ float coverage() {
     vec2 stepY = dFdy(texCoord0);
     vec2 unitRange = vec2(DISTANCE_RANGE) / vec2(textureSize(Sampler0, 0));
     float pixelRange = 0.5 * dot(unitRange, 1.0 / max(abs(stepX) + abs(stepY), vec2(1e-6)));
+    float center = (median(textureLod(Sampler0, texCoord0, 0.0).rgb) - 0.5) * pixelRange;
+    if (center > 1.0) return 1.0;
+    if (center < -1.0) return 0.0;
     float sum = 0.0;
     for (int y = 0; y < TAPS; y++) {
         for (int x = 0; x < TAPS; x++) {

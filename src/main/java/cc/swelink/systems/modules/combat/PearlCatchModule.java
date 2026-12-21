@@ -156,7 +156,7 @@ public final class PearlCatchModule extends Module {
     }
 
     private boolean waitingForScreen(Minecraft client) {
-        return originalSlot < 0 && client.gui.screen() != null && ItemUse.canUse(client.player);
+        return originalSlot < 0 && Gameplay.screen(client) != null && ItemUse.canUse(client.player);
     }
 
     private boolean valid(Minecraft client) {

@@ -23,7 +23,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 
-import java.awt.Color;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -38,6 +37,11 @@ import java.util.Map;
 
 public final class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final String SECOND = ":second";
+    private static final String RAINBOW = ":rainbow";
+    private static final String COLORS = "color:Colors:1";
+    private static final String LEGACY_PRIMARY = "color:Primary:1";
+    private static final String LEGACY_SECONDARY = "color:Secondary:1";
     private final ModuleManager manager;
     private final Path directory;
     private final Map<String, JsonObject> scriptData = new LinkedHashMap<>();
@@ -77,7 +81,7 @@ public final class ConfigManager {
     public void loadAutosave() {
         if (!Files.isRegularFile(autosaveFile(), LinkOption.NOFOLLOW_LINKS)) return;
         try {
-            load(autosaveFile(), false);
+            load(autosaveFile());
         } catch (IOException | RuntimeException ignored) {
         }
     }
@@ -110,10 +114,10 @@ public final class ConfigManager {
     }
 
     public void load(String name) throws IOException {
-        load(file(name), true);
+        load(file(name));
     }
 
-    private void load(Path path, boolean announce) throws IOException {
+    private void load(Path path) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Config not found");
         if (Files.size(path) > 1_048_576) throw new IOException("Config is too large");
         List<LoadPlan> plans = new ArrayList<>();
@@ -130,6 +134,7 @@ public final class ConfigManager {
                 var data = modules.getAsJsonObject(key);
                 plans.add(plan(module, data, data.getAsJsonObject("settings")));
             }
+            rememberScripts(modules);
         } catch (RuntimeException error) {
             throw new IOException("Invalid config: " + error.getMessage(), error);
         }
@@ -190,9 +195,58 @@ public final class ConfigManager {
             boolean centered = bool(placement.get("centered"));
             changes.add(() -> hud.placement().restore(horizontal, vertical, size, centered));
         }
-        if (!announce) return;
-        String file = path.getFileName().toString();
-        notifications.configLoaded(file.substring(0, file.length() - 5));
+        return new LoadPlan(module, enabled, changes);
+    }
+
+    public void copySettings(Module from, Module to) {
+        var target = settings(to);
+        for (var entry : settings(from).entrySet()) {
+            var setting = target.get(entry.getKey());
+            if (setting == null) continue;
+            try {
+                change(setting, value(entry.getValue())).run();
+                if (setting instanceof ColorSetting color && entry.getValue() instanceof ColorSetting source) {
+                    color.restoreSecond(source.second());
+                    color.restoreRainbow(source.rainbowMask());
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private static void restoreSettings(Module module, JsonObject saved, List<Runnable> changes) {
+        for (var entry : settings(module).entrySet()) {
+            String key = entry.getKey();
+            if (entry.getValue() instanceof ColorSetting color) {
+                restoreColor(color, key, saved, changes);
+            } else if (saved.has(key)) {
+                changes.add(change(entry.getValue(), saved.get(key)));
+            }
+        }
+    }
+
+    private static void restoreColor(ColorSetting color, String key, JsonObject saved, List<Runnable> changes) {
+        boolean legacy = key.equals(COLORS) && !saved.has(key);
+        var first = saved.get(legacy ? LEGACY_PRIMARY : key);
+        var second = saved.get(legacy ? LEGACY_SECONDARY : key + SECOND);
+        if (first != null) {
+            int value = integer(first);
+            changes.add(() -> color.restoreFirst(value));
+        }
+        if (second != null) {
+            int value = integer(second);
+            changes.add(() -> color.restoreSecond(value));
+        }
+        if (saved.has(key + RAINBOW)) {
+            int mask = integer(saved.get(key + RAINBOW));
+            changes.add(() -> color.restoreRainbow(mask));
+        }
+    }
+
+    private static JsonPrimitive value(Setting<?> setting) {
+        Object value = setting.get();
+        return value instanceof Boolean flag ? new JsonPrimitive(flag)
+                : value instanceof Number number ? new JsonPrimitive(number) : new JsonPrimitive(value.toString());
     }
 
     public void delete(String name) throws IOException {
@@ -243,10 +297,7 @@ public final class ConfigManager {
             return () -> mode.selectChoice(choice);
         }
         int number = integer(value);
-        if (setting instanceof ColorSetting color) {
-            float[] hsv = Color.RGBtoHSB((number >>> 16) & 255, (number >>> 8) & 255, number & 255, null);
-            return () -> color.select(hsv[0], hsv[1], hsv[2]);
-        }
+        if (setting instanceof ColorSetting color) return () -> color.restoreFirst(number);
         if (setting instanceof IntSetting slider) return () -> slider.restore(number);
         if (setting instanceof BindSetting bind) {
             if (number < -33) throw new IllegalArgumentException("Invalid keybind");

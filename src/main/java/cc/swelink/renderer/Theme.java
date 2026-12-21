@@ -35,7 +35,7 @@ public enum Theme {
         disabled = layer(base, text, 0.4f);
         muted = layer(base, text, 0.7f);
         hudPanel = base & 0xFFFFFF | 0xDC000000;
-        hudHeader = layer(base, text, 0.04f);
+        hudHeader = 0xFF060606;
     }
 
     private static int layer(int base, int text, float amount) {

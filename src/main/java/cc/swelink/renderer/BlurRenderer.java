@@ -25,7 +25,6 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.resources.Identifier;
 
 import org.joml.Matrix3x2fc;
-import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -50,8 +49,6 @@ public final class BlurRenderer implements AutoCloseable {
     private static final Map<GuiRenderState, List<Request>> FRAMES = new IdentityHashMap<>();
     private static final Map<GuiRenderState, Request> OPEN = new IdentityHashMap<>();
     private static final List<TextureTarget[]> POOL = new ArrayList<>();
-    private static final Request DISABLED = new Request(1, 0);
-    private static TextureTarget flat;
     private static boolean closing;
 
     public synchronized void frostedGlass(Renderer2D renderer, Glass glass, float x, float y, float width, float height,
@@ -261,17 +258,7 @@ public final class BlurRenderer implements AutoCloseable {
     }
 
     private static TextureSetup textureSetup(Request request) {
-        GpuTextureView view = request == DISABLED ? flatTexture() : request.result;
-        return TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-    }
-
-    private static synchronized GpuTextureView flatTexture() {
-        if (flat == null) {
-            flat = new TextureTarget("Paradox flat glass", 1, 1, GpuFormat.RGBA8_UNORM, null);
-            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(flat.getColorTexture(),
-                    new Vector4f(0.2f, 0.2f, 0.2f, 1));
-        }
-        return flat.getColorTextureView();
+        return TextureSetup.singleTexture(request.result, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
     public static synchronized void prepareFrame(GuiRenderState state) {
@@ -343,10 +330,6 @@ public final class BlurRenderer implements AutoCloseable {
         FRAMES.clear();
         OPEN.clear();
         release();
-        if (flat != null) {
-            flat.destroyBuffers();
-            flat = null;
-        }
     }
 
     private static void release() {

@@ -5,6 +5,7 @@ import cc.swelink.gui.screens.ClickGuiScreen;
 import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 
 public final class Gameplay {
     private Gameplay() {
@@ -15,7 +16,12 @@ public final class Gameplay {
     }
 
     public static boolean inMenu(Minecraft client) {
-        return client.gui.screen() != null || Paradox.MODULES.get(AutoTotemModule.class).blocksActions();
+        return screen(client) != null || Paradox.MODULES.get(AutoTotemModule.class).blocksActions();
+    }
+
+    public static Screen screen(Minecraft client) {
+        var screen = client.gui.screen();
+        return screen instanceof ClickGuiScreen ? null : screen;
     }
 
     public static boolean canAct(Minecraft client) {

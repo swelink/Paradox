@@ -4,6 +4,7 @@ import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.ModuleToggleEvent;
 import cc.swelink.events.PreTickEvent;
+import cc.swelink.scripting.Script;
 import cc.swelink.settings.BindModeSetting;
 import cc.swelink.systems.modules.client.ClickGuiModule;
 import cc.swelink.systems.modules.client.HudEditorModule;
@@ -351,6 +352,8 @@ public class ModuleManager {
         for (Module module : modules) {
             if (module.isEnabled()) {
                 module.tick(client);
+            } catch (RuntimeException | Error failure) {
+                if (!Script.handled(module)) throw failure;
             }
         }
     }
@@ -362,6 +365,8 @@ public class ModuleManager {
         for (Module module : modulesSnapshot) {
             if (module.isEnabled()) {
                 module.tickInput(client);
+            } catch (RuntimeException | Error failure) {
+                if (!Script.handled(module)) throw failure;
             }
         }
     }

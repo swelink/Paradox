@@ -1,6 +1,7 @@
 package cc.swelink.systems.modules;
 
 import cc.swelink.Paradox;
+import cc.swelink.scripting.Script;
 import cc.swelink.settings.BindModeSetting;
 import cc.swelink.settings.BindSetting;
 import cc.swelink.settings.Setting;
@@ -71,6 +72,11 @@ public abstract class Module {
         return -1;
     }
 
+    public String configKey() {
+        String key = getClass().getSimpleName();
+        return Script.owns(this) ? Script.CONFIG_PREFIX + key : key;
+    }
+
     public String description() {
         return description;
     }
@@ -92,12 +98,17 @@ public abstract class Module {
             return;
         }
         this.enabled = enabled;
-        if (enabled) {
-            onEnable();
-            if (this.enabled && !alwaysListening()) Paradox.EVENTS.subscribe(this);
-        } else {
-            if (!alwaysListening()) Paradox.EVENTS.unsubscribe(this);
-            onDisable();
+        try {
+            if (enabled) {
+                onEnable();
+                if (this.enabled && !alwaysListening()) Paradox.EVENTS.subscribe(this);
+            } else {
+                if (!alwaysListening()) Paradox.EVENTS.unsubscribe(this);
+                onDisable();
+            }
+        } catch (RuntimeException | Error failure) {
+            if (!Script.handled(this)) throw failure;
+            return;
         }
         if (this.enabled == enabled && announcesToggle()) {
             Paradox.MODULES.notifyToggle(this, enabled);

@@ -1,5 +1,6 @@
 package cc.swelink.systems.config;
 
+import cc.swelink.scripting.Script;
 import cc.swelink.settings.BindModeSetting;
 import cc.swelink.settings.BindSetting;
 import cc.swelink.settings.BooleanSetting;
@@ -39,6 +40,7 @@ public final class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final ModuleManager manager;
     private final Path directory;
+    private final Map<String, JsonObject> scriptData = new LinkedHashMap<>();
 
     public ConfigManager(ModuleManager manager, Path gameDirectory) {
         this.manager = manager;
@@ -88,18 +90,9 @@ public final class ConfigManager {
         var root = new JsonObject();
         root.addProperty("version", 1);
         var modules = new JsonObject();
-        for (Module module : manager.modules()) {
-            var data = new JsonObject();
-            data.addProperty("enabled", module.isEnabled());
-            var settings = new JsonObject();
-            for (var entry : settings(module).entrySet()) {
-                Object value = entry.getValue().get();
-                settings.add(entry.getKey(), value instanceof Boolean flag ? new JsonPrimitive(flag)
-                        : value instanceof Number number ? new JsonPrimitive(number) : new JsonPrimitive(value.toString()));
-            }
-            data.add("settings", settings);
-            if (module instanceof PlacedHudElement hud) data.add("hud", hud.placement().save());
-            modules.add(module.getClass().getSimpleName(), data);
+        for (Module module : manager.modules()) modules.add(module.configKey(), data(module));
+        for (var entry : scriptData.entrySet()) {
+            if (!modules.has(entry.getKey())) modules.add(entry.getKey(), entry.getValue());
         }
         root.add("modules", modules);
         Files.createDirectories(target.getParent());
@@ -153,11 +146,49 @@ public final class ConfigManager {
         var data = scriptData.get(module.configKey());
         if (data == null) return;
         try {
-            for (var plan : plans) if (!(plan.module() instanceof ClickGuiModule)) plan.module().setEnabled(false);
-            for (var plan : plans) for (var change : plan.changes()) change.run();
-            for (var plan : plans) if (!(plan.module() instanceof ClickGuiModule)) plan.module().setEnabled(plan.enabled());
-        } finally {
-            notifications.mute(false);
+            var plan = plan(module, data, data.getAsJsonObject("settings"));
+            for (var change : plan.changes()) change.run();
+            module.setEnabled(plan.enabled());
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void rememberScripts(JsonObject modules) {
+        scriptData.clear();
+        for (var entry : modules.entrySet()) {
+            if (entry.getKey().startsWith(Script.CONFIG_PREFIX) && entry.getValue().isJsonObject()) {
+                scriptData.put(entry.getKey(), entry.getValue().getAsJsonObject());
+            }
+        }
+    }
+
+    private static JsonObject data(Module module) {
+        var data = new JsonObject();
+        data.addProperty("enabled", module.isEnabled());
+        var settings = new JsonObject();
+        for (var entry : settings(module).entrySet()) {
+            settings.add(entry.getKey(), value(entry.getValue()));
+            if (entry.getValue() instanceof ColorSetting color) {
+                settings.addProperty(entry.getKey() + SECOND, color.second());
+                settings.addProperty(entry.getKey() + RAINBOW, color.rainbowMask());
+            }
+        }
+        data.add("settings", settings);
+        if (module instanceof PlacedHudElement hud) data.add("hud", hud.placement().save());
+        return data;
+    }
+
+    private static LoadPlan plan(Module module, JsonObject data, JsonObject savedSettings) {
+        boolean enabled = bool(data.get("enabled"));
+        List<Runnable> changes = new ArrayList<>();
+        restoreSettings(module, savedSettings, changes);
+        if (module instanceof PlacedHudElement hud && data.has("hud")) {
+            var placement = data.getAsJsonObject("hud");
+            float horizontal = number(placement.get("horizontal"), 0, 1);
+            float vertical = number(placement.get("vertical"), -1, 1);
+            float size = number(placement.get("size"), 0.5f, 2.5f);
+            boolean centered = bool(placement.get("centered"));
+            changes.add(() -> hud.placement().restore(horizontal, vertical, size, centered));
         }
         if (!announce) return;
         String file = path.getFileName().toString();

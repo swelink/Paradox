@@ -28,7 +28,7 @@ import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.Setting;
 import cc.swelink.settings.SliderSetting;
 import cc.swelink.settings.StringSetting;
-import cc.swelink.systems.hud.HudElement;
+import cc.swelink.scripting.Script;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
@@ -55,7 +55,7 @@ import java.util.function.IntSupplier;
 
 public class ClickGuiScreen extends Screen {
     private static final Category[] CATEGORIES = {Category.COMBAT, Category.PLAYER, Category.RENDER,
-            Category.MOVEMENT, Category.CLIENT, Category.CONFIG};
+            Category.MOVEMENT, Category.EXPLOIT, Category.CLIENT, Category.SCRIPTS, Category.CONFIG};
 
     private static final float PANEL_WIDTH = 185;
     private static final float PANEL_RADIUS = 10;
@@ -461,6 +461,11 @@ public class ClickGuiScreen extends Screen {
             title.draw(name, panel.x + EDGE, title.topInBox(centerY, 0, TITLE_FONT), TITLE_FONT, ClickGuiStyle.TITLE);
             renderer.textures.icon(panel.category.icon(), panel.x + PANEL_WIDTH - EDGE - CATEGORY_ICON,
                     centerY - CATEGORY_ICON / 2, CATEGORY_ICON, ClickGuiStyle.TITLE);
+            ClickGuiWidgets.chevron(renderer, headerArrowCenter(panel.x), centerY, HEADER_ARROW_HALF, HEADER_ARROW_RISE,
+                    HEADER_ARROW_THICKNESS, panel.amount, ClickGuiStyle.TITLE);
+            renderer.textures.icon(PIN_ICON, pinLeft(panel.x), centerY - PIN_ICON_SIZE / 2, PIN_ICON_SIZE,
+                    mix(ClickGuiStyle.LABEL, PIN_ON, panel.pin));
+            if (panel.category == Category.SCRIPTS) drawReload(renderer, panel, mouseX, mouseY);
             if (body > 0.5f) {
                 try (var clip = clip(renderer, panel.x - 1, panel.y - 1, PANEL_WIDTH + 2, body + 2)) {
                     if (panel.category == Category.CONFIG) {
@@ -1235,8 +1240,17 @@ public class ClickGuiScreen extends Screen {
             panels.remove(i);
             panels.add(panel);
             if (y < panel.y) {
-                if (button == InputConstants.MOUSE_BUTTON_RIGHT
-                        || button == InputConstants.MOUSE_BUTTON_LEFT && Math.abs(x - arrowCenter(panel.x)) <= ARROW_HALF + 4) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT && panel.category == Category.SCRIPTS && onReload(panel, x, y)) {
+                    reloads++;
+                    reloadScripts();
+                    clock.reset();
+                } else if (button == InputConstants.MOUSE_BUTTON_LEFT && x >= pinLeft(panel.x) - 2
+                        && x <= pinLeft(panel.x) + PIN_ICON_SIZE + 2) {
+                    panel.pinned = !panel.pinned;
+                    raise(panel);
+                } else if (button == InputConstants.MOUSE_BUTTON_RIGHT
+                        || button == InputConstants.MOUSE_BUTTON_LEFT
+                        && Math.abs(x - headerArrowCenter(panel.x)) <= HEADER_ARROW_HALF + 4) {
                     panel.open = !panel.open;
                 } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                     draggedPanel = panel;
@@ -1516,6 +1530,66 @@ public class ClickGuiScreen extends Screen {
             state.brightness = animate(state.brightnessMotion, color.brightness(), 24);
         }
         state.pulse = animate(state.pulseMotion, 0, 12);
+    }
+
+    private void reloadScripts() {
+        List<Module> before = manager.modules().stream().filter(Script::owns).toList();
+        Paradox.SCRIPTS.load();
+        Map<String, Module> after = new HashMap<>();
+        for (Module module : manager.modules()) {
+            if (Script.owns(module)) after.put(module.configKey(), module);
+        }
+        for (Module old : before) {
+            Module now = after.get(old.configKey());
+            if (now == old) continue;
+            if (expanded.remove(old) && now != null) expanded.add(now);
+            for (Setting<?> setting : old.settings()) {
+                Setting<?> match = now == null ? null : GuiAnimations.counterpart(now, setting);
+                if (expandedModes.remove(setting) && match != null) expandedModes.add(match);
+                if (setting instanceof ColorSetting color && expandedColors.remove(color)
+                        && match instanceof ColorSetting next) expandedColors.add(next);
+                if (binding == setting) binding = null;
+            }
+            animations.replace(old, now);
+            inputs.forget(old);
+        }
+    }
+
+    private float pinLeft(float panelX) {
+        return headerArrowCenter(panelX) - HEADER_ARROW_HALF - PIN_GAP - PIN_ICON_SIZE;
+    }
+
+    private float reloadLeft(float panelX) {
+        return pinLeft(panelX) - PIN_GAP - PIN_ICON_SIZE;
+    }
+
+    private boolean onReload(Panel panel, float x, float y) {
+        float top = panel.y - HEADER_HEIGHT / 2 - PIN_ICON_SIZE / 2;
+        return inside(x, y, reloadLeft(panel.x) - RELOAD_HIT, top - RELOAD_HIT,
+                PIN_ICON_SIZE + RELOAD_HIT * 2, PIN_ICON_SIZE + RELOAD_HIT * 2);
+    }
+
+    private void drawReload(Renderer2D renderer, Panel panel, float mouseX, float mouseY) {
+        float hover = Math.clamp(animate(reloadHover, onReload(panel, mouseX, mouseY) ? 1 : 0, 20), 0, 1);
+        float turn = animate(reloadSpin, reloads, 14);
+        float left = reloadLeft(panel.x);
+        float top = panel.y - HEADER_HEIGHT / 2 - PIN_ICON_SIZE / 2;
+        var pose = renderer.graphics().pose();
+        pose.pushMatrix();
+        pose.translate(left + PIN_ICON_SIZE / 2, top + PIN_ICON_SIZE / 2);
+        pose.rotate(turn * Mth.TWO_PI);
+        pose.translate(-left - PIN_ICON_SIZE / 2, -top - PIN_ICON_SIZE / 2);
+        renderer.textures.icon(RELOAD_ICON, left, top, PIN_ICON_SIZE, mix(ClickGuiStyle.LABEL, PIN_ON, hover));
+        pose.popMatrix();
+    }
+
+    private void raise(Panel panel) {
+        panels.remove(panel);
+        int index = panels.size();
+        if (!panel.pinned) {
+            while (index > 0 && panels.get(index - 1).pinned) index--;
+        }
+        panels.add(index, panel);
     }
 
     private Panel panelAt(float x, float y) {

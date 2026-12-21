@@ -11,6 +11,7 @@ public enum Category {
     CLIENT("Client", "client"),
     MOVEMENT("Movement", "movement"),
     HUD("HUD", "hud"),
+    SCRIPTS("Scripts", "scripts"),
     CONFIG("Config", "config");
 
     private final String title;

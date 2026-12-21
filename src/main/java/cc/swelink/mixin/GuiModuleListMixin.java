@@ -4,6 +4,7 @@ import cc.swelink.Paradox;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.gui.screens.HudEditorScreen;
 import cc.swelink.renderer.BlurRenderer;
+import cc.swelink.scripting.Script;
 import cc.swelink.systems.hud.HudElement;
 import cc.swelink.systems.hud.HudOrder;
 
@@ -52,7 +53,11 @@ public abstract class GuiModuleListMixin {
         Paradox.EVENTS.post(new OverlayRenderEvent(minecraft, graphics));
         for (HudElement hud : HudOrder.ordered(Paradox.MODULES.modules())) {
             BlurRenderer.endGroup(graphics);
-            hud.render(minecraft, graphics);
+            try {
+                hud.render(minecraft, graphics);
+            } catch (RuntimeException | Error failure) {
+                if (!Script.handled(hud)) throw failure;
+            }
         }
         BlurRenderer.endGroup(graphics);
         graphics.nextStratum();

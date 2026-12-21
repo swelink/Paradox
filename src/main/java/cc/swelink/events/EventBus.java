@@ -1,5 +1,7 @@
 package cc.swelink.events;
 
+import cc.swelink.scripting.Script;
+
 import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -79,7 +81,11 @@ public final class EventBus {
         var cancellable = event instanceof CancellableEvent value ? value : null;
         for (var listener : targets) {
             if (listener.removed) continue;
-            listener.invoker().accept(listener.subscriber(), event);
+            try {
+                listener.invoker().accept(listener.subscriber(), event);
+            } catch (RuntimeException | Error failure) {
+                if (!Script.handled(listener.subscriber())) throw failure;
+            }
             if (cancellable != null && cancellable.cancelled()) break;
         }
         return event;

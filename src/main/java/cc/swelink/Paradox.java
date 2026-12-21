@@ -1,6 +1,7 @@
 package cc.swelink;
 
 import cc.swelink.events.EventBus;
+import cc.swelink.scripting.ScriptManager;
 import cc.swelink.systems.modules.ModuleManager;
 import cc.swelink.systems.config.ConfigManager;
 import cc.swelink.systems.friends.Friends;
@@ -24,13 +25,17 @@ public class Paradox implements ClientModInitializer {
     public static final Friends FRIENDS = new Friends(FabricLoader.getInstance().getGameDir());
     public static final RotationManager ROTATIONS = new RotationManager();
     public static final CombatTargets TARGETS = new CombatTargets();
+    public static final ScriptManager SCRIPTS = new ScriptManager(FabricLoader.getInstance().getGameDir());
 
     @Override
     public void onInitializeClient() {
         MODULES.init();
         CONFIGS.init();
         FRIENDS.init();
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> CONFIGS.loadAutosave());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            SCRIPTS.load();
+            CONFIGS.loadAutosave();
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CONFIGS.autosave());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> CONFIGS.autosave());
         ClientTickEvents.START_CLIENT_TICK.register(this::startTick);

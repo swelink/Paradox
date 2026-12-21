@@ -8,6 +8,7 @@ import cc.swelink.systems.friends.Friends;
 import cc.swelink.utils.combat.CombatTargets;
 import cc.swelink.utils.combat.CriticalHitTiming;
 import cc.swelink.utils.rotation.RotationManager;
+import cc.swelink.utils.rotation.SpoofMoveFix;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -49,6 +50,7 @@ public class Paradox implements ClientModInitializer {
     }
 
     private void endTick(Minecraft client) {
+        SpoofMoveFix.track(client);
         ROTATIONS.beginTick();
         MODULES.tick(client);
         ROTATIONS.apply(client);

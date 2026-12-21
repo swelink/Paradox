@@ -89,7 +89,7 @@ public final class MaceAuraModule extends Module {
         }
         Paradox.TARGETS.report(target);
         var eyes = client.player.getEyePosition();
-        var point = aim.track(target, eyes, rotations.current(client));
+        var point = aim.trackVisible(target, eyes, rotations.current(client));
         rotations.request(client, RotationUtils.lookAt(eyes, point), 2);
     }
 

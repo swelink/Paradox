@@ -471,7 +471,7 @@ public final class DiveMaceModule extends Module {
 
     private Rotation lookAtTarget(Minecraft client) {
         var eyes = client.player.getEyePosition();
-        return RotationUtils.lookAt(eyes, aim.track(target, eyes, rotations.current(client)));
+        return RotationUtils.lookAt(eyes, aim.trackVisible(target, eyes, rotations.current(client)));
     }
 
     private Vec3 predictedPoint(Minecraft client) {

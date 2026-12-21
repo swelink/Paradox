@@ -8,20 +8,39 @@ import cc.swelink.settings.Setting;
 
 import net.minecraft.client.Minecraft;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public final class RotationSettings {
     private static final float MAX_DEGREES_PER_TICK = 180;
+    private static final String LINEAR = "Linear";
+    private static final String WIND_MOUSE = "WindMouse";
     private final IntSetting speed = new IntSetting("Rotation Speed", 100, 1, 100).bounded();
-    private final ModeSetting rotationMode = new ModeSetting("Rotation", "Linear", "Interpolated", "Linear");
+    private final ModeSetting rotationMode = new ModeSetting("Rotation", LINEAR, "Interpolated", LINEAR, WIND_MOUSE);
     private final BooleanSetting silent = new BooleanSetting("Silent", true);
     private final MoveFixSettings correction;
+    private BooleanSupplier exact = () -> false;
+    private final WindMouse windMouse = new WindMouse();
+    private int windTick = Integer.MIN_VALUE;
+    private Rotation windResult;
 
     public RotationSettings(Consumer<Setting<?>> register) {
         register.accept(speed);
         register.accept(rotationMode);
         register.accept(silent);
         correction = new MoveFixSettings(register, silent::get);
+    }
+
+    public Setting<Integer> speedSetting() {
+        return speed;
+    }
+
+    public boolean moveFixSetting(Setting<?> setting) {
+        return correction.owns(setting);
+    }
+
+    public void exactWhen(BooleanSupplier condition) {
+        exact = condition;
     }
 
     public boolean silent() {
@@ -59,9 +78,10 @@ public final class RotationSettings {
     }
 
     public Rotation interpolate(Minecraft client, Rotation target) {
-        if (rotationMode.get().equals("Linear")) {
+        if (rotationMode.get().equals(LINEAR) || exact.getAsBoolean()) {
             return target;
         }
+        if (rotationMode.get().equals(WIND_MOUSE)) return windMouse(client, target);
         Rotation current = current(client);
         float yawDelta = RotationUtils.yawDifference(current.yaw(), target.yaw());
         float pitchDelta = target.pitch() - current.pitch();
@@ -78,6 +98,27 @@ public final class RotationSettings {
             pitchStep = Math.copySign(minimumStep, pitchDelta);
         }
         return new Rotation(current.yaw() + yawStep, current.pitch() + pitchStep);
+    }
+
+    private Rotation windMouse(Minecraft client, Rotation target) {
+        int tick = client.player.tickCount;
+        if (tick == windTick && windResult != null) return windResult;
+        if (tick != windTick + 1) resetWind();
+        windTick = tick;
+        Rotation current = current(client);
+        float yawDelta = RotationUtils.yawDifference(current.yaw(), target.yaw());
+        float pitchDelta = target.pitch() - current.pitch();
+        float distance = (float) Math.hypot(yawDelta, pitchDelta);
+        if (distance <= RotationUtils.sensitivityStep()) {
+            resetWind();
+            return windResult = target;
+        }
+        return windResult = windMouse.step(current, yawDelta, pitchDelta, degreesPerTick());
+    }
+
+    private void resetWind() {
+        windMouse.reset();
+        windResult = null;
     }
 
     private float rotationStep(float difference) {

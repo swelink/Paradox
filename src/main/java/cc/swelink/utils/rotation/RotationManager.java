@@ -19,6 +19,8 @@ public final class RotationManager {
     private boolean movedThisTick;
     private Rotation interactionRotation;
     private MoveFix interactionCorrection = MoveFix.OFF;
+    private Rotation topRotation;
+    private MoveFix topCorrection = MoveFix.OFF;
     private MoveFix correction = MoveFix.OFF;
     private float returnSpeed = 15;
 
@@ -35,6 +37,8 @@ public final class RotationManager {
 
     public void beginInputTick() {
         releaseLocalRotation();
+        topRotation = null;
+        topCorrection = MoveFix.OFF;
     }
 
     public void releaseLocalRotation() {
@@ -58,6 +62,14 @@ public final class RotationManager {
             interactionRotation = new Rotation(client.player.getYRot(), client.player.getXRot());
             interactionCorrection = movementCorrection;
         }
+    }
+
+    public void holdRotation(Rotation rotation, MoveFix movementCorrection) {
+        if (rotation == null || movementCorrection == null) {
+            return;
+        }
+        topRotation = rotation;
+        topCorrection = movementCorrection;
     }
 
     public void request(Rotation target, float maxDegreesPerTick, int priority) {
@@ -124,6 +136,13 @@ public final class RotationManager {
         Request lookRequest = pendingCameraRotation;
         pendingRotation = null;
         pendingCameraRotation = null;
+        if (topRotation != null) {
+            if (currentRotation != null) {
+                currentRotation = topRotation.nearestTo(serverRotation);
+                idleTicks = 0;
+            }
+            return;
+        }
         if (request != null && lookRequest != null) {
             if (lookRequest.priority >= request.priority) {
                 request = null;
@@ -147,8 +166,8 @@ public final class RotationManager {
         }
         if (request != null) {
             Rotation from = currentRotation == null ? serverRotation : currentRotation;
-            currentRotation = request.exact ? request.target
-                    : RotationUtils.snapToSensitivity(RotationUtils.stepTowards(from, request.target, request.speed), from);
+            Rotation next = request.exact ? request.target : RotationUtils.stepTowards(from, request.target, request.speed);
+            currentRotation = RotationUtils.snapToSensitivity(next, from);
             correction = request.correction;
             returnSpeed = request.speed;
             idleTicks = 0;
@@ -168,7 +187,7 @@ public final class RotationManager {
     }
 
     public boolean isSilent() {
-        return currentRotation != null || interactionRotation != null;
+        return currentRotation != null || interactionRotation != null || topRotation != null;
     }
 
     public boolean hasHigherPriority(int priority) {
@@ -197,6 +216,9 @@ public final class RotationManager {
     public Rotation packetRotation() {
         if (usedRotation != null) {
             return usedRotation;
+        }
+        if (topRotation != null) {
+            return serverRotation == null ? topRotation : topRotation.nearestTo(serverRotation);
         }
         if (forcedRotation != null) {
             return forcedRotation;
@@ -229,10 +251,14 @@ public final class RotationManager {
     }
 
     public MoveFix movementCorrection() {
+        if (topRotation != null) return topCorrection;
         return interactionRotation == null ? correction : interactionCorrection;
     }
 
     public float movementYaw(float vanillaYaw) {
+        if (topRotation != null) {
+            return topCorrection == MoveFix.OFF ? vanillaYaw : topRotation.yaw();
+        }
         if (interactionRotation != null) {
             return interactionCorrection == MoveFix.OFF ? vanillaYaw : interactionRotation.yaw();
         }
@@ -250,6 +276,8 @@ public final class RotationManager {
         appliedPriority = Integer.MIN_VALUE;
         interactionRotation = null;
         interactionCorrection = MoveFix.OFF;
+        topRotation = null;
+        topCorrection = MoveFix.OFF;
         currentRotation = null;
         pendingRotation = null;
         pendingCameraRotation = null;
@@ -269,6 +297,8 @@ public final class RotationManager {
         appliedPriority = Integer.MIN_VALUE;
         interactionRotation = null;
         interactionCorrection = MoveFix.OFF;
+        topRotation = null;
+        topCorrection = MoveFix.OFF;
         pendingRotation = null;
         pendingCameraRotation = null;
         player = null;

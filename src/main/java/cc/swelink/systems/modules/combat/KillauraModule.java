@@ -54,7 +54,7 @@ public final class KillauraModule extends Module {
         if (target == null) return;
         Paradox.TARGETS.report(target);
         var eyes = client.player.getEyePosition();
-        rotations.request(client, RotationUtils.lookAt(eyes, aim.track(target, eyes, rotations.current(client))), 1);
+        rotations.request(client, RotationUtils.lookAt(eyes, aim.trackVisible(target, eyes, rotations.current(client))), 1);
     }
 
     @Override

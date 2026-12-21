@@ -9,6 +9,7 @@ import cc.swelink.utils.rotation.NearestAim;
 import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationUtils;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -95,6 +96,12 @@ public final class AimPointSettings {
         if (hitbox.contains(eyes)) return base;
         if (multipoint()) base = nearestPoint(base, inset(hitbox), eyes, from);
         return track(target, base, hitbox, eyes);
+    }
+
+    public Vec3 trackVisible(Player target, Vec3 eyes, Rotation from) {
+        Vec3 point = track(target, eyes, from);
+        Vec3 visible = NearestAim.visiblePoint(Minecraft.getInstance(), eyes, point, inset(target.getBoundingBox()));
+        return visible != null ? visible : point;
     }
 
     public Vec3 track(Object target, Vec3 base, AABB area, Vec3 eyes, Rotation from) {

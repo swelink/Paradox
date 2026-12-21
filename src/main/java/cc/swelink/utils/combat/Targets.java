@@ -27,7 +27,8 @@ public final class Targets {
 
 
     public static boolean visible(Minecraft client, Player player, boolean throughWalls) {
-        return throughWalls || client.player.hasLineOfSight(player);
+        return throughWalls || client.player.hasLineOfSight(player) || NearestAim.visiblePoint(client,
+                client.player.getEyePosition(), player.getEyePosition(), player.getBoundingBox()) != null;
     }
 
     public static boolean pickable(Entity entity) {

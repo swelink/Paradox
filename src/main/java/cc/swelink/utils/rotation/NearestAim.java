@@ -3,10 +3,13 @@ package cc.swelink.utils.rotation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 public record NearestAim(HitResult hit, double angle) {
@@ -29,23 +32,49 @@ public record NearestAim(HitResult hit, double angle) {
 
     private static NearestAim sampledAim(Vec3 eyes, Rotation from, AABB box, double range, Function<Rotation, HitResult> trace) {
         NearestAim best = null;
+        for (Vec3 point : facingSamples(eyes, box)) {
+            if (eyes.distanceTo(point) > range) continue;
+            Rotation rotation = RotationUtils.lookAt(eyes, point);
+            double angle = angle(from, rotation);
+            if (best != null && angle >= best.angle()) continue;
+            HitResult hit = trace.apply(rotation);
+            if (hit != null) best = new NearestAim(hit, angle);
+        }
+        return best;
+    }
+
+    public static Vec3 visiblePoint(Minecraft client, Vec3 eyes, Vec3 desired, AABB box) {
+        if (clear(client, eyes, desired)) return desired;
+        Rotation wanted = RotationUtils.lookAt(eyes, desired);
+        Vec3 best = null;
+        double bestAngle = Double.POSITIVE_INFINITY;
+        for (Vec3 point : facingSamples(eyes, inset(box))) {
+            double angle = angle(wanted, RotationUtils.lookAt(eyes, point));
+            if (angle >= bestAngle || !clear(client, eyes, point)) continue;
+            best = point;
+            bestAngle = angle;
+        }
+        return best;
+    }
+
+    private static boolean clear(Minecraft client, Vec3 eyes, Vec3 point) {
+        return client.level.clip(new ClipContext(eyes, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player))
+                .getType() == HitResult.Type.MISS;
+    }
+
+    private static List<Vec3> facingSamples(Vec3 eyes, AABB box) {
+        List<Vec3> points = new ArrayList<>();
         for (Direction face : Direction.values()) {
             double plane = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(face.getAxis()) : box.min(face.getAxis());
             double eye = face.getAxis().choose(eyes.x, eyes.y, eyes.z);
             if (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? eye <= plane : eye >= plane) continue;
             for (int u = 0; u < FACE_SAMPLES; u++) {
                 for (int v = 0; v < FACE_SAMPLES; v++) {
-                    Vec3 point = facePoint(box, face, plane, (u + 0.5) / FACE_SAMPLES, (v + 0.5) / FACE_SAMPLES);
-                    if (eyes.distanceTo(point) > range) continue;
-                    Rotation rotation = RotationUtils.lookAt(eyes, point);
-                    double angle = angle(from, rotation);
-                    if (best != null && angle >= best.angle()) continue;
-                    HitResult hit = trace.apply(rotation);
-                    if (hit != null) best = new NearestAim(hit, angle);
+                    points.add(facePoint(box, face, plane, (u + 0.5) / FACE_SAMPLES, (v + 0.5) / FACE_SAMPLES));
                 }
             }
         }
-        return best;
+        return points;
     }
 
     private static Vec3 facePoint(AABB box, Direction face, double plane, double u, double v) {

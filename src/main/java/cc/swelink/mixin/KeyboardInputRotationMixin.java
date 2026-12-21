@@ -6,6 +6,7 @@ import cc.swelink.events.InputEvent;
 import cc.swelink.systems.modules.movement.TargetStrafeModule;
 import cc.swelink.utils.rotation.MoveFix;
 import cc.swelink.utils.rotation.SilentMoveFix;
+import cc.swelink.utils.rotation.SpoofMoveFix;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
@@ -30,18 +31,21 @@ public abstract class KeyboardInputRotationMixin extends ClientInput {
         Input original = keyPresses;
         keyPresses = Paradox.EVENTS.post(new InputEvent(client, keyPresses)).input();
         Input movement = keyPresses;
-        if (Paradox.ROTATIONS.movementCorrection() == MoveFix.SILENT) {
-            keyPresses = SilentMoveFix.correct(keyPresses, player.getYRot(), Paradox.ROTATIONS.movementYaw(player.getYRot()),
-                    player.isSprinting());
+        MoveFix correction = Paradox.ROTATIONS.movementCorrection();
+        if (correction.silent()) {
+            keyPresses = SilentMoveFix.correct(keyPresses, player, Paradox.ROTATIONS.movementYaw(player.getYRot()));
         } else {
             SilentMoveFix.reset();
         }
         Input strafe = Paradox.MODULES.get(TargetStrafeModule.class).remap(client, movement);
         if (strafe != null) keyPresses = strafe;
-        if (Paradox.MODULES.get(AutoTotemModule.class).holdsInput()) keyPresses = Input.EMPTY;
+        boolean held = Paradox.MODULES.get(AutoTotemModule.class).holdsInput();
+        if (held) keyPresses = Input.EMPTY;
+        if (correction == MoveFix.SPOOF && strafe == null && !held) SpoofMoveFix.aim(movement, player.getYRot(), keyPresses,
+                Paradox.ROTATIONS.movementYaw(player.getYRot()));
         boolean changed = keyPresses.forward() != original.forward() || keyPresses.backward() != original.backward()
                 || keyPresses.left() != original.left() || keyPresses.right() != original.right();
-        if (changed || strafe != null || Paradox.ROTATIONS.movementCorrection() == MoveFix.SILENT) {
+        if (changed || strafe != null || correction.silent()) {
             float forward = (keyPresses.forward() ? 1 : 0) - (keyPresses.backward() ? 1 : 0);
             float sideways = (keyPresses.left() ? 1 : 0) - (keyPresses.right() ? 1 : 0);
             moveVector = new Vec2(sideways, forward).normalized();

@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 
 public final class MoveFixSettings {
     private final BooleanSetting enabled = new BooleanSetting("Movefix", true);
-    private final ModeSetting mode = new ModeSetting("Movefix mode", "Silent", "Strict", "Silent");
+    private final ModeSetting mode = new ModeSetting("Movefix mode", "Silent", "Strict", "Silent", "Spoof");
 
     public MoveFixSettings(Consumer<Setting<?>> register, BooleanSupplier visible) {
         enabled.visibleWhen(visible);
@@ -18,8 +18,16 @@ public final class MoveFixSettings {
         register.accept(mode);
     }
 
+    public boolean owns(Setting<?> setting) {
+        return setting == enabled || setting == mode;
+    }
+
     public MoveFix get() {
-        return !enabled.get() ? MoveFix.OFF
-                : mode.get().equals("Strict") ? MoveFix.STRICT : MoveFix.SILENT;
+        if (!enabled.get()) return MoveFix.OFF;
+        return switch (mode.get()) {
+            case "Strict" -> MoveFix.STRICT;
+            case "Spoof" -> MoveFix.SPOOF;
+            default -> MoveFix.SILENT;
+        };
     }
 }

@@ -508,7 +508,10 @@ public final class CrystalAuraModule extends Module {
             hold = null;
             return;
         }
-        interaction.rotations().request(client, RotationUtils.lookAt(eyes, aim.hit().getLocation()), ROTATION_PRIORITY);
+        var nearest = RotationUtils.lookAt(eyes, aim.hit().getLocation());
+        var tracked = RotationUtils.lookAt(eyes, interaction.aim().track(hold, aim.hit().getLocation(),
+                interaction.aim().inset(hold.box()), eyes));
+        interaction.rotations().request(client, hold.trace().apply(tracked) != null ? tracked : nearest, ROTATION_PRIORITY);
     }
 
     @Override

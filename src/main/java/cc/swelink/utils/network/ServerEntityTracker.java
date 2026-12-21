@@ -83,6 +83,11 @@ public final class ServerEntityTracker {
 
     public static final class Tracked {
         private static final int STEPS = 3;
+        private static final float MOVING_SQR = 0.0025f;
+        private static final float BODY_TURN = 0.3f;
+        private static final float MAX_HEAD_TURN = 50;
+        private static final float BLOCKING_HEAD_TURN = 15;
+        private final LivingEntity living;
         private final VecDeltaCodec codec = new VecDeltaCodec();
         private final WalkAnimationState walk = new WalkAnimationState();
         private float yRot;
@@ -90,6 +95,7 @@ public final class ServerEntityTracker {
         private float headYaw;
         private Vec3 shown;
         private Vec3 shownOld;
+        private float shownYRot;
         private float shownXRot;
         private float shownXRotOld;
         private float shownHead;
@@ -100,12 +106,18 @@ public final class ServerEntityTracker {
         private int steps;
         private int headSteps;
 
+        public static Tracked of(Entity entity) {
+            return new Tracked(entity);
+        }
+
         private Tracked(Entity entity) {
             codec.setBase(entity.getPositionCodec().getBase());
             yRot = entity.getYRot();
             xRot = entity.getXRot();
             headYaw = entity.getYHeadRot();
             shown = shownOld = entity.position();
+            shownYRot = entity.getYRot();
+            living = entity instanceof LivingEntity livingEntity ? livingEntity : null;
             shownXRot = shownXRotOld = entity.getXRot();
             shownHead = shownHeadOld = entity.getYHeadRot();
             body = bodyOld = entity.getYRot();
@@ -116,13 +128,14 @@ public final class ServerEntityTracker {
             }
         }
 
-        private void tick() {
+        public void tick() {
             shownOld = shown;
             shownXRotOld = shownXRot;
             shownHeadOld = shownHead;
             bodyOld = body;
             if (steps > 0) {
                 shown = shown.add(codec.getBase().subtract(shown).scale(1.0 / steps));
+                shownYRot += Mth.wrapDegrees(yRot - shownYRot) / steps;
                 shownXRot += (xRot - shownXRot) / steps;
                 steps--;
             }
@@ -154,13 +167,18 @@ public final class ServerEntityTracker {
             steps = STEPS;
         }
 
-        private void rotate(float yRot, float xRot) {
+        public void moveTo(Vec3 position) {
+            codec.setBase(position);
+            moved();
+        }
+
+        public void rotate(float yRot, float xRot) {
             this.yRot = yRot;
             this.xRot = xRot;
             steps = STEPS;
         }
 
-        private void turnHead(float headYaw) {
+        public void turnHead(float headYaw) {
             this.headYaw = headYaw;
             headSteps = STEPS;
         }

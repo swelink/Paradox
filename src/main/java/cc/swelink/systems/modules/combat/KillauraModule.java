@@ -3,12 +3,12 @@ package cc.swelink.systems.modules.combat;
 import cc.swelink.Paradox;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
-import cc.swelink.settings.PercentSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.player.multiactions.MultiActionsModule;
 import cc.swelink.utils.combat.AimPointSettings;
+import cc.swelink.utils.combat.AttackTimingSettings;
 import cc.swelink.utils.combat.AttackUtils;
 import cc.swelink.utils.combat.CriticalHitTiming;
 import cc.swelink.utils.combat.EnemyRaycast;
@@ -20,7 +20,6 @@ import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.rotation.RotationUtils;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -29,9 +28,7 @@ public final class KillauraModule extends Module {
     private final boolean Bypass = true;
 
     private final ModeSetting critMode = addSetting(new ModeSetting("Crit mode", "Off", "Off", "Smart", "Strict"));
-    private final PercentSetting swordCooldown = addSetting(new PercentSetting("Sword cooldown", 90));
-    private final PercentSetting itemCooldown = addSetting(new PercentSetting("Item cooldown", 100));
-    private final IntSetting range = addSetting(new IntSetting("Range", 3, 1, 6));
+    private final AttackTimingSettings timing = new AttackTimingSettings(this::addSetting);
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
@@ -72,9 +69,8 @@ public final class KillauraModule extends Module {
         if (!isEnabled() || !Gameplay.canAct(client)) return null;
         var player = client.player;
         var eyes = player.getEyePosition();
-        double maxDistance = range.get() * range.get();
         return TargetFinder.nearest(client, raycast.target(), target -> {
-            if (target == player || TargetFinder.hitboxDistanceSqr(eyes, target) > maxDistance) return false;
+            if (target == player || !AttackUtils.isInRange(player, target)) return false;
             var point = aim.base(target, eyes);
             return eyes.distanceToSqr(point) >= 1.0e-8 && Math.abs(RotationUtils.yawDifference(
                     player.getYRot(), RotationUtils.lookAt(eyes, point).yaw())) <= fov.get() / 2f;
@@ -91,8 +87,7 @@ public final class KillauraModule extends Module {
         if (player.isUsingItem() && !multiActions.isEnabled()) return;
         Paradox.TARGETS.report(target);
 
-        int cooldown = player.getMainHandItem().is(ItemTags.SWORDS) ? swordCooldown.get() : itemCooldown.get();
-        if (player.getAttackStrengthScale(0) < cooldown / 100f) return;
+        if (!timing.ready(player)) return;
 
         if (!critMode.get().equals("Off")) {
             boolean strict = critMode.get().equals("Strict");
@@ -103,8 +98,12 @@ public final class KillauraModule extends Module {
 
         var stack = player.getMainHandItem();
         if (!stack.isItemEnabled(client.level.enabledFeatures()) || player.cannotAttackWithItem(stack, 0)) return;
-        if (player.isUsingItem() && multiActions.attackWhileUsing(client, () -> AttackUtils.attack(client, target))) return;
+        if (player.isUsingItem() && multiActions.attackWhileUsing(client, () -> strike(client, target))) return;
         if (player.isUsingItem() && !multiActions.holdsWhileAttacking(player)) return;
-        AttackUtils.attack(client, target);
+        strike(client, target);
+    }
+
+    private void strike(Minecraft client, Player target) {
+        if (AttackUtils.attack(client, target)) timing.attacked();
     }
 }

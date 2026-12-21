@@ -65,6 +65,12 @@ public final class AttackUtils {
                 : player.isWithinEntityInteractionRange(hit.getEntity(), 0);
     }
 
+    public static boolean isInRange(Player player, Player target) {
+        var range = player.getMainHandItem().get(DataComponents.ATTACK_RANGE);
+        return range != null ? range.isInRange(player, target.getBoundingBox(), 0)
+                : player.isWithinEntityInteractionRange(target, 0);
+    }
+
     public static Vec3 aimPoint(Player target, Vec3 eyes, boolean head, double inset) {
         var hitbox = target.getBoundingBox();
         if (head || hitbox.contains(eyes)) return target.getEyePosition();

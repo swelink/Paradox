@@ -15,7 +15,6 @@ import cc.swelink.systems.modules.movement.ElytraBoostModule;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.ModuleManager;
 import cc.swelink.systems.modules.client.ClickGuiModule;
-import cc.swelink.systems.modules.render.DynamicIslandModule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -130,38 +129,29 @@ public final class ConfigManager {
             if (integer(root.get("version")) != 1) throw new IllegalArgumentException("Unsupported config version");
             var modules = root.getAsJsonObject("modules");
             for (Module module : manager.modules()) {
-                boolean renamedIsland = modules.has("DynamicIslandModule");
-                boolean legacy = !modules.has("StatsModule") && !renamedIsland;
-                String key = module.getClass().getSimpleName();
-                if (module instanceof DynamicIslandModule) key = renamedIsland ? "DynamicIslandModule" : "WatermarkModule";
+                String key = module.configKey();
                 if (!modules.has(key) && module instanceof ElytraBoostModule && modules.has("ElytraFlyModule")) key = "ElytraFlyModule";
                 if (!modules.has(key) && module instanceof MaceAuraModule && modules.has("AutoMaceModule")) key = "AutoMaceModule";
                 if (module instanceof AutoMaceModule && !modules.has("MaceAuraModule")) continue;
                 if (!modules.has(key)) continue;
                 var data = modules.getAsJsonObject(key);
-                boolean enabled = bool(data.get("enabled"));
-                boolean island = legacy && module instanceof DynamicIslandModule;
-                var savedSettings = (island && modules.has("NotificationsModule")
-                        ? modules.getAsJsonObject("NotificationsModule") : data).getAsJsonObject("settings");
-                List<Runnable> changes = new ArrayList<>();
-                for (var entry : settings(module).entrySet()) {
-                    if (savedSettings.has(entry.getKey())) changes.add(change(entry.getValue(), savedSettings.get(entry.getKey())));
-                }
-                if (module instanceof PlacedHudElement hud && data.has("hud")) {
-                    var placement = data.getAsJsonObject("hud");
-                    float horizontal = number(placement.get("horizontal"), 0, 1);
-                    float vertical = number(placement.get("vertical"), -1, 1);
-                    float size = number(placement.get("size"), 0.5f, 2.5f);
-                    boolean centered = bool(placement.get("centered"));
-                    changes.add(() -> hud.placement().restore(horizontal, vertical, size, centered));
-                }
-                plans.add(new LoadPlan(module, enabled, changes));
+                plans.add(plan(module, data, data.getAsJsonObject("settings")));
             }
         } catch (RuntimeException error) {
             throw new IOException("Invalid config: " + error.getMessage(), error);
         }
-        var notifications = manager.get(DynamicIslandModule.class);
-        notifications.mute(true);
+        for (var plan : plans) if (!(plan.module() instanceof ClickGuiModule)) plan.module().setEnabled(false);
+        for (var plan : plans) for (var change : plan.changes()) change.run();
+        for (var plan : plans) if (!(plan.module() instanceof ClickGuiModule)) plan.module().setEnabled(plan.enabled());
+    }
+
+    public void remember(Module module) {
+        scriptData.put(module.configKey(), data(module));
+    }
+
+    public void restore(Module module) {
+        var data = scriptData.get(module.configKey());
+        if (data == null) return;
         try {
             for (var plan : plans) if (!(plan.module() instanceof ClickGuiModule)) plan.module().setEnabled(false);
             for (var plan : plans) for (var change : plan.changes()) change.run();

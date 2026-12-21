@@ -3,7 +3,6 @@ package cc.swelink.systems.modules.player;
 import cc.swelink.Paradox;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
-import cc.swelink.systems.modules.render.DynamicIslandModule;
 import cc.swelink.utils.player.Gameplay;
 
 import net.minecraft.client.Minecraft;
@@ -26,8 +25,7 @@ public final class MiddleClickFriendModule extends Module {
         pressed = down;
         if (!clicked || client.player == null || !Gameplay.focused(client)
                 || !(client.crosshairPickEntity instanceof Player target) || target == client.player) return;
-        boolean added = Paradox.FRIENDS.toggle(target);
-        Paradox.MODULES.get(DynamicIslandModule.class).friend(target.getGameProfile().name(), added);
+        Paradox.FRIENDS.toggle(target);
     }
 
     @Override

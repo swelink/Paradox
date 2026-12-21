@@ -34,6 +34,9 @@ public final class VelocityModule extends Module {
         for (var setting : jumpReset.settings()) {
             addSetting(setting);
         }
+        for (var setting : minemen.settings()) {
+            addSetting(setting);
+        }
         mode.onChanged(ignored -> changeMode());
     }
 

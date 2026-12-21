@@ -2,6 +2,7 @@ package cc.swelink.systems.modules.render;
 
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.Paradox;
+import cc.swelink.gui.screens.ClickGuiStyle;
 import cc.swelink.gui.screens.MenuText;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.Glass;
@@ -12,12 +13,14 @@ import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.PixelSnap;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.hud.HudPlacement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.player.Inventory;
 
 
 public final class InventoryHudModule extends Module implements PlacedHudElement {
@@ -27,6 +30,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final int ROWS = 3;
     private static final float SLOT = 20;
     private static final float ITEM_SIZE = 16;
+    private static final int ITEM_TEXELS = 16;
     private static final float SLOT_GAP = 2;
     private static final float PADDING = UiTokens.PANEL_PADDING;
     private static final float WIDTH = COLUMNS * SLOT + (COLUMNS - 1) * SLOT_GAP + PADDING * 2;
@@ -66,48 +70,36 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
             placement.updateAnchored(client, WIDTH, HEIGHT, HEADER_HEIGHT);
             float x = placement.x();
             float y = placement.y();
-            HudPopAnimation.pop(pose, reveal, x, y, WIDTH, HEIGHT, placement.touchedEdges());
             try (var renderer = new Renderer2D(graphics)) {
-                renderer.opacity(reveal);
                 int edges = placement.touchedEdges();
                 HudPopAnimation.reveal(renderer, animation, reveal, x, y, WIDTH, HEIGHT, edges);
                 renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, WIDTH, HEIGHT, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT,
-                        ThemeColors.hudHeader(), edges);
-                renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + WIDTH - PADDING - ICON_SIZE,
+                        ClickGuiStyle.bodyFill(), edges);
+                renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + PADDING,
                         y + (HEADER_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, AccentWave.text());
                 var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
-                title.draw("Inventory", x + PADDING, title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
+                title.draw("Inventory", x + PADDING + ICON_SIZE + ICON_GAP, title.topInBox(y, HEADER_HEIGHT, UiTokens.TEXT_TITLE), UiTokens.TEXT_TITLE, ThemeColors.text());
                 for (int i = 0; i < COLUMNS * ROWS; i++) {
                     renderer.sdf.roundedRect(slotX(x, i), slotY(y, i), SLOT, SLOT, UiTokens.RADIUS_CONTROL, ThemeColors.hudHeader());
                 }
-            }
-            float grow = Math.clamp((reveal - 0.25f) / 0.75f, 0, 1);
-            float itemScale = grow * grow * (3 - 2 * grow);
-            float pixelRatio = PixelSnap.ratio(scale, ITEM_SIZE);
-            if (itemScale > 0.01f) {
-                graphics.nextStratum();
-                for (int i = 0; i < COLUMNS * ROWS; i++) {
-                    var stack = inventory.getItem(COLUMNS + i);
-                    if (stack.isEmpty()) continue;
-                    float itemX = slotX(x, i) + (SLOT - ITEM_SIZE) / 2;
-                    float itemY = slotY(y, i) + (SLOT - ITEM_SIZE) / 2;
-                    if (itemScale >= 0.999f) {
-                        PixelSnap.push(graphics, itemX, itemY, ITEM_SIZE);
-                    } else {
-                        pose.pushMatrix();
-                        pose.translate(itemX + ITEM_SIZE / 2, itemY + ITEM_SIZE / 2);
-                        pose.scale(itemScale * pixelRatio);
-                        pose.translate(-ITEM_SIZE / 2, -ITEM_SIZE / 2);
-                    }
-                    graphics.item(client.player, stack, 0, 0, i);
-                    MenuText.enable(graphics);
-                    graphics.itemDecorations(client.font, stack, 0, 0);
-                    MenuText.end();
-                    pose.popMatrix();
-                }
+                drawItems(client, graphics, inventory, x, y);
             }
         } finally {
             pose.popMatrix();
+        }
+    }
+
+    private static void drawItems(Minecraft client, GuiGraphicsExtractor graphics, Inventory inventory, float x, float y) {
+        graphics.nextStratum();
+        for (int i = 0; i < COLUMNS * ROWS; i++) {
+            var stack = inventory.getItem(COLUMNS + i);
+            if (stack.isEmpty()) continue;
+            PixelSnap.push(graphics, slotX(x, i) + (SLOT - ITEM_SIZE) / 2, slotY(y, i) + (SLOT - ITEM_SIZE) / 2, ITEM_SIZE, ITEM_TEXELS);
+            graphics.item(client.player, stack, 0, 0, i);
+            MenuText.enable(graphics);
+            graphics.itemDecorations(client.font, stack, 0, 0);
+            MenuText.end();
+            graphics.pose().popMatrix();
         }
     }
 

@@ -1,15 +1,17 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.Paradox;
 import cc.swelink.renderer.UiTokens;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.renderer.AccentSettings;
 import cc.swelink.gui.screens.ClickGuiStyle;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
-import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.FrameClock;
+import cc.swelink.renderer.PixelSnap;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.SecondsSetting;
@@ -22,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.Locale;
@@ -30,18 +33,24 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     private final boolean Bypass = true;
 
     private static final int TRACK = 0xFF252529;
-    private static final float MIN_WIDTH = 172;
-    private static final float HEAD_SIZE = 36;
+    private static final float MIN_WIDTH = 140;
+    private static final float HEAD_SIZE = 42;
     private static final float HEAD_PANEL_WIDTH = 52;
     private static final float INFO_PADDING = UiTokens.PANEL_PADDING;
     private static final float HEIGHT = 52;
-    private static final float HEALTH_BAR_HEIGHT = 8;
+    private static final float HEALTH_BAR_HEIGHT = 11;
     private static final float BAR_INSET = 6;
     private static final float FONT_SIZE = UiTokens.TEXT_EMPHASIS;
-    private static final float HEALTH_SIZE = UiTokens.TEXT_CAPTION;
+    private static final float HEALTH_SIZE = UiTokens.TEXT_MICRO;
     private static final float DAMAGE_DURATION = 0.35f;
     private static final float TRAIL_HOLD = 0.3f;
     private static final int DAMAGE_COLOR = 0xFFFF5252;
+    private static final float ITEM_SIZE = 12;
+    private static final float ITEM_GAP = 2;
+    private static final float ITEM_Y = 20;
+    private static final EquipmentSlot[] SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND
+    };
     private final SecondsSetting holdTime = addSetting(new SecondsSetting("Hold time", 10, 50));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
@@ -123,7 +132,6 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
             width = width <= 0 ? targetWidth : FrameClock.approach(width, targetWidth, 22, delta);
             if (Math.abs(width - targetWidth) < 0.1f) width = targetWidth;
             placement.update(client, width, HEIGHT);
-            renderer.opacity(visibility);
             int edges = placement.touchedEdges();
             HudPopAnimation.reveal(renderer, animation, visibility, placement.x(), placement.y(), width, HEIGHT, edges);
             graphics.pose().translate(placement.x(), placement.y());
@@ -177,17 +185,17 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
                          float trailingHealth, float damageAge, int edges, DigitAnimation healthDigits, float delta) {
         String name = player.getName().getString();
         float radius = UiTokens.RADIUS_HUD;
-        float headRadius = 6;
         renderer.blur.frostedGlass(renderer, Glass.HUD, 0, 0, width, HEIGHT, radius, ThemeColors.hudPanel(),
-                HEAD_PANEL_WIDTH, ThemeColors.hudHeader(), edges);
-        float headX = (HEAD_PANEL_WIDTH - HEAD_SIZE) / 2;
-        float headY = (HEIGHT - HEAD_SIZE) / 2;
+                HEAD_PANEL_WIDTH, ClickGuiStyle.bodyFill(), edges);
         float hurt = 1 - FrameClock.smoothStep(Math.clamp(damageAge / DAMAGE_DURATION, 0, 1));
         float shake = 1 - Math.clamp(damageAge / 0.24f, 0, 1);
         float headOffset = (float) Math.sin(damageAge * 75) * 1.5f * shake * shake;
         float headOffsetY = (float) Math.sin(damageAge * 95) * 0.8f * shake * shake;
         int headColor = ARGB.srgbLerp(hurt, 0xFFFFFFFF, 0xFFFF7070);
         var skin = player.getSkin().body().texturePath();
+        float headX = (HEAD_PANEL_WIDTH - HEAD_SIZE) / 2;
+        float headY = (HEIGHT - HEAD_SIZE) / 2;
+        float headRadius = 8;
         renderer.textures.roundedRegion(skin, headX + headOffset, headY + headOffsetY, HEAD_SIZE, HEAD_SIZE, headRadius,
                 8f / 64, 8f / 64, 16f / 64, 16f / 64, headColor);
         renderer.textures.roundedRegion(skin, headX + headOffset, headY + headOffsetY, HEAD_SIZE, HEAD_SIZE, headRadius,
@@ -195,41 +203,51 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
         float contentX = HEAD_PANEL_WIDTH + INFO_PADDING;
         float contentWidth = width - HEAD_PANEL_WIDTH - INFO_PADDING * 2;
         float nameHeight = renderer.text.lineHeight(FONT_SIZE);
-        float nameY = 5;
+        float nameY = 4;
         try (var clip = renderer.clips.push(contentX, nameY - 1, contentWidth, nameHeight + 2)) {
             renderer.text.draw(name, contentX, nameY, FONT_SIZE, ThemeColors.text());
         }
+        float barX = contentX;
         float barY = HEIGHT - BAR_INSET - HEALTH_BAR_HEIGHT;
-        float barWidth = width - contentX - BAR_INSET;
-        float heartSize = 11;
-        float heartY = barY - heartSize - 3;
-        float beatProgress = Math.clamp(damageAge / DAMAGE_DURATION, 0, 1);
-        float beat = (float) Math.sin(beatProgress * Math.PI * 2);
-        float pulsingHeartSize = heartSize * (1 + 0.4f * beat * beat * (1 - beatProgress));
-        float heartOffset = (pulsingHeartSize - heartSize) / 2;
-        renderer.textures.icon(Paradox.id("icons/hud/heart.png"), contentX - heartOffset, heartY - heartOffset,
-                pulsingHeartSize, AccentWave.text(DAMAGE_COLOR, 1 - hurt));
-        float displayedHealth = Math.round(health * player.getMaxHealth() * 10) / 10f;
-        String healthText = displayedHealth == Math.round(displayedHealth)
-                ? Integer.toString(Math.round(displayedHealth)) : String.format(Locale.ROOT, "%.1f", displayedHealth);
-        healthDigits.update(renderer, healthText, delta);
-        healthDigits.draw(renderer, contentX + heartSize + 4,
-                heartY + (heartSize - renderer.text.lineHeight(HEALTH_SIZE)) / 2, (glyphX, glyphY) -> 0xFFE0E0E4);
+        float barWidth = width - barX - BAR_INSET;
         if (health < 1) {
-            renderer.sdf.roundedRect(contentX, barY, barWidth, HEALTH_BAR_HEIGHT, 3,
+            renderer.sdf.roundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2,
                     TRACK);
         }
         float filled = barWidth * health;
         float trailingFilled = barWidth * trailingHealth;
         if (trailingFilled > filled + 0.1f) {
-            renderer.sdf.clippedRoundedRect(contentX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, DAMAGE_COLOR,
-                    contentX + filled, barY - 1, contentX + trailingFilled + (trailingHealth >= 1 ? 1 : 0),
+            renderer.sdf.clippedRoundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, DAMAGE_COLOR,
+                    barX + filled, barY - 1, barX + trailingFilled + (trailingHealth >= 1 ? 1 : 0),
                     barY + HEALTH_BAR_HEIGHT + 1);
         }
         if (filled > 0) {
             renderer.sdf.clippedRoundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, colors.primary(),
                     barX - 1, barY - 1, barX + filled + (health >= 1 ? 1 : 0), barY + HEALTH_BAR_HEIGHT + 1);
         }
+        healthDigits.update(renderer, healthText(health * player.getMaxHealth()), delta);
+        healthDigits.draw(renderer, barX + (barWidth - healthDigits.width()) / 2,
+                renderer.text.topInBox(barY, HEALTH_BAR_HEIGHT, HEALTH_SIZE), (glyphX, glyphY) -> ThemeColors.text());
+        if (visible) drawEquipment(renderer, player, contentX);
+    }
+
+    private static void drawEquipment(Renderer2D renderer, AbstractClientPlayer player, float x) {
+        var graphics = renderer.graphics();
+        graphics.nextStratum();
+        for (int i = 0; i < SLOTS.length; i++) {
+            var stack = player.getItemBySlot(SLOTS[i]);
+            if (stack.isEmpty()) continue;
+            PixelSnap.push(graphics, x + i * (ITEM_SIZE + ITEM_GAP), ITEM_Y, ITEM_SIZE);
+            graphics.pose().scale(ITEM_SIZE / 16f);
+            graphics.item(player, stack, 0, 0, i);
+            graphics.pose().popMatrix();
+        }
+    }
+
+    public static String healthText(float health) {
+        float displayed = Math.round(health * 10) / 10f;
+        return displayed == Math.round(displayed)
+                ? Integer.toString(Math.round(displayed)) : String.format(Locale.ROOT, "%.1f", displayed);
     }
 
     @Override

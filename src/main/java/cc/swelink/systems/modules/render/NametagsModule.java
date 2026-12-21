@@ -1,12 +1,13 @@
 package cc.swelink.systems.modules.render;
 
+import cc.swelink.Paradox;
+import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.OverlayRenderEvent;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.DistanceScale;
 import cc.swelink.renderer.BlurRenderer;
-import cc.swelink.renderer.HudBackdrop;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.BooleanSetting;
@@ -40,17 +41,17 @@ public final class NametagsModule extends Module {
     private final boolean Bypass = true;
 
     public static final float FONT_SIZE = UiTokens.TEXT_TITLE;
-    private static final float PADDING = 7;
+    private static final float PADDING = 4;
     private static final float HEIGHT = 22;
-    private static final float CORNER_RADIUS = UiTokens.RADIUS_CONTROL;
+    private static final float HEART_SIZE = 17;
+    private static final float HEART_GAP = 3;
     private static final float ICON_SIZE = 14;
     private static final float ICON_GAP = 5;
     private static final float MAX_DISTANCE_SCALE = 4;
-    private static final double TAG_LIFT = 0.5;
+    private static final double TAG_LIFT = 0.2;
     private final BooleanSetting players = addSetting(new BooleanSetting("Players", true));
     private final BooleanSetting items = addSetting(new BooleanSetting("Items", true));
     private final BooleanSetting others = addSetting(new BooleanSetting("Others", false));
-    private final BooleanSetting shadows = addSetting(new BooleanSetting("Shadows", true));
     private final IntSetting size = addSetting(new IntSetting("Size", 100, 50, 200) {
         @Override
         protected String formatValue(int value) {
@@ -80,6 +81,8 @@ public final class NametagsModule extends Module {
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale);
         try (var renderer = new Renderer2D(graphics)) {
+            BlurRenderer.endGroup(renderer);
+            var drawn = new ArrayList<float[]>();
             for (var entity : entities) {
                 var attachment = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getYRot(tick));
                 double lift = (attachment == null ? entity.getBbHeight() : attachment.y) + TAG_LIFT;
@@ -89,7 +92,7 @@ public final class NametagsModule extends Module {
                 float centerX = (projected.x / projected.w + 1) * viewportWidth / 2;
                 float bottomY = (1 - projected.y / projected.w) * viewportHeight / 2;
                 if (centerX < 0 || centerX > viewportWidth || bottomY < 0 || bottomY > viewportHeight) continue;
-                drawTag(renderer, label(entity), centerX, bottomY, DistanceScale.depth(projected.w, matrix));
+                drawTag(renderer, entity, centerX, bottomY, DistanceScale.depth(projected.w, matrix), drawn);
             }
         } finally {
             graphics.pose().popMatrix();
@@ -97,7 +100,7 @@ public final class NametagsModule extends Module {
     }
 
     private boolean shown(Minecraft client, Entity entity) {
-        if (entity == client.player || entity.isRemoved() || entity.isInvisibleTo(client.player)) return false;
+        if (entity == client.player || entity.isRemoved()) return false;
         if (entity instanceof Player player) {
             return players.get() && player.isAlive() && !player.isSpectator() && !Targets.bot(player);
         }
@@ -120,7 +123,7 @@ public final class NametagsModule extends Module {
 
     private static List<Segment> segments(Component component) {
         var segments = new ArrayList<Segment>();
-        component.visit((style, string) -> {
+        component.visitUnbounded((style, string) -> {
             int color = style.getColor() == null ? 0xFFFFFF : style.getColor().getValue();
             var text = new StringBuilder();
             for (int i = 0; i < string.length(); i++) {
@@ -154,23 +157,49 @@ public final class NametagsModule extends Module {
         }
     }
 
-    private void drawTag(Renderer2D renderer, List<Segment> segments, float centerX, float bottomY, float depth) {
+    private void drawTag(Renderer2D renderer, Entity entity, float centerX, float bottomY, float depth,
+                         List<float[]> drawn) {
+        var segments = label(entity);
         if (segments.isEmpty()) return;
+        String health = entity instanceof LivingEntity living ? TargetHudModule.healthText(living.getHealth()) : null;
+        float[] widths = new float[segments.size()];
+        float width = 0;
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = renderer.text.measure(segments.get(i).text(), FONT_SIZE).width();
+            width += widths[i];
+        }
+        float healthWidth = health == null ? 0 : renderer.text.measure(health, FONT_SIZE).width();
+        float separatorWidth = renderer.text.measure("|", FONT_SIZE).width();
+        float healthBlock = health == null ? 0 : HEART_SIZE + HEART_GAP + healthWidth + ICON_GAP * 2 + separatorWidth;
+        float panelWidth = healthBlock + width + PADDING * 2;
+        float scale = DistanceScale.atDepth(depth, MAX_DISTANCE_SCALE) * size.get() / 100f;
+        float[] bounds = {centerX - panelWidth * scale / 2, bottomY - HEIGHT * scale, centerX + panelWidth * scale / 2, bottomY};
+        for (float[] other : drawn) {
+            if (bounds[0] < other[2] && other[0] < bounds[2] && bounds[1] < other[3] && other[1] < bounds[3]) {
+                BlurRenderer.endGroup(renderer);
+                break;
+            }
+        }
+        drawn.add(bounds);
         var pose = renderer.graphics().pose();
         pose.pushMatrix();
         try {
             pose.translate(centerX, bottomY);
-            pose.scale(DistanceScale.atDepth(depth, MAX_DISTANCE_SCALE) * size.get() / 100f);
-            float[] widths = new float[segments.size()];
-            float width = 0;
-            for (int i = 0; i < widths.length; i++) {
-                widths[i] = renderer.text.measure(segments.get(i).text(), FONT_SIZE).width();
-                width += widths[i];
+            pose.scale(scale);
+            float x = -panelWidth / 2;
+            panel(renderer, x, -HEIGHT, panelWidth);
+            x += PADDING;
+            float top = -HEIGHT + (HEIGHT - renderer.text.lineHeight(FONT_SIZE)) / 2;
+            if (health != null) {
+                renderer.textures.icon(Paradox.id("icons/hud/heart.png"), x, -HEIGHT + (HEIGHT - HEART_SIZE) / 2,
+                        HEART_SIZE, AccentWave.text());
+                renderer.text.draw(health, x + HEART_SIZE + HEART_GAP, top, FONT_SIZE, ThemeColors.text());
+                renderer.text.draw("|", x + HEART_SIZE + HEART_GAP + healthWidth + ICON_GAP, top, FONT_SIZE,
+                        UiTokens.TEXT_TERTIARY);
+                x += healthBlock;
             }
-            float x = -width / 2;
-            float top = -renderer.text.lineHeight(FONT_SIZE);
             for (int i = 0; i < widths.length; i++) {
-                renderer.text.draw(segments.get(i).text(), x, top, FONT_SIZE, segments.get(i).color(), true);
+                renderer.text.draw(segments.get(i).text(), x, top, FONT_SIZE, segments.get(i).color());
                 x += widths[i];
             }
         } finally {
@@ -207,10 +236,11 @@ public final class NametagsModule extends Module {
 
     private void drawPanel(Renderer2D renderer, float left, float top, float width) {
         BlurRenderer.endGroup(renderer);
-        if (shadows.get()) {
-            HudBackdrop.draw(renderer, List.of(new HudBackdrop.Background(left, top, width, HEIGHT, CORNER_RADIUS)));
-        }
-        renderer.blur.hudGlass(renderer, left, top, width, HEIGHT, CORNER_RADIUS, ThemeColors.hudPanel());
+        panel(renderer, left, top, width);
+    }
+
+    private void panel(Renderer2D renderer, float left, float top, float width) {
+        renderer.blur.hudGlass(renderer, left, top, width, HEIGHT, 0, ThemeColors.hudPanel());
     }
 
     @EventHandler(priority = 30)

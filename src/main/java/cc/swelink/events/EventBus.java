@@ -14,12 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public final class EventBus {
     private static final Comparator<Listener> ORDER = Comparator.comparingInt(Listener::priority)
             .thenComparingLong(Listener::sequence);
     private static final Listener[] NONE = new Listener[0];
-    private static final Map<Class<?>, List<Handler>> HANDLERS = new ConcurrentHashMap<>();
+    private static final ClassValue<List<Handler>> HANDLERS = new ClassValue<>() {
+        @Override
+        protected List<Handler> computeValue(Class<?> type) {
+            return scan(type);
+        }
+    };
     private final Map<Class<?>, Listener[]> listeners = new ConcurrentHashMap<>();
     private final Map<Object, List<Listener>> subscribers = new IdentityHashMap<>();
     private long sequence;
@@ -31,26 +37,40 @@ public final class EventBus {
             created.add(new Listener(handler.event(), handler.priority(), sequence++, subscriber, handler.invoker()));
         }
         subscribers.put(subscriber, created);
-        for (var listener : created) {
-            var current = listeners.getOrDefault(listener.event(), NONE);
-            var updated = Arrays.copyOf(current, current.length + 1);
-            updated[current.length] = listener;
-            Arrays.sort(updated, ORDER);
-            listeners.put(listener.event(), updated);
-        }
+        for (var listener : created) add(listener);
     }
 
     public synchronized void unsubscribe(Object subscriber) {
         var removed = subscribers.remove(subscriber);
         if (removed == null) return;
-        for (var listener : removed) {
-            listener.removed = true;
-            var current = listeners.get(listener.event());
-            if (current == null) continue;
-            var updated = Arrays.stream(current).filter(existing -> existing != listener).toArray(Listener[]::new);
-            if (updated.length == 0) listeners.remove(listener.event());
-            else listeners.put(listener.event(), updated);
-        }
+        for (var listener : removed) remove(listener);
+    }
+
+    public synchronized <E> Runnable listen(Class<E> event, int priority, Consumer<? super E> handler) {
+        var listener = new Listener(event, priority, sequence++, handler, (subscriber, value) -> handler.accept(event.cast(value)));
+        add(listener);
+        return () -> {
+            synchronized (this) {
+                remove(listener);
+            }
+        };
+    }
+
+    private void add(Listener listener) {
+        var current = listeners.getOrDefault(listener.event(), NONE);
+        var updated = Arrays.copyOf(current, current.length + 1);
+        updated[current.length] = listener;
+        Arrays.sort(updated, ORDER);
+        listeners.put(listener.event(), updated);
+    }
+
+    private void remove(Listener listener) {
+        listener.removed = true;
+        var current = listeners.get(listener.event());
+        if (current == null) return;
+        var updated = Arrays.stream(current).filter(existing -> existing != listener).toArray(Listener[]::new);
+        if (updated.length == 0) listeners.remove(listener.event());
+        else listeners.put(listener.event(), updated);
     }
 
     public <E> E post(E event) {
@@ -66,7 +86,7 @@ public final class EventBus {
     }
 
     private static List<Handler> handlers(Class<?> type) {
-        return HANDLERS.computeIfAbsent(type, EventBus::scan);
+        return HANDLERS.get(type);
     }
 
     private static List<Handler> scan(Class<?> type) {

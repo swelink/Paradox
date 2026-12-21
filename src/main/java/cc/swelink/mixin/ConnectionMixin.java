@@ -4,6 +4,7 @@ import cc.swelink.utils.network.GameConnection;
 import cc.swelink.Paradox;
 import cc.swelink.events.AttackEvent;
 import cc.swelink.events.PacketSentEvent;
+import cc.swelink.events.PreSendEvent;
 import cc.swelink.events.PostAttackEvent;
 
 import net.minecraft.client.Minecraft;
@@ -17,22 +18,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import io.netty.channel.ChannelFutureListener;
-import io.netty.channel.ChannelHandlerContext;
-import com.mojang.logging.LogUtils;
 
 @Mixin(Connection.class)
 public abstract class ConnectionMixin {
-    @Inject(method = "exceptionCaught", at = @At("HEAD"))
-    private void paradox$logException(ChannelHandlerContext context, Throwable cause, CallbackInfo ci) {
-        LogUtils.getLogger().error("Connection exception", cause);
-    }
-
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V", at = @At("HEAD"))
+    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V", at = @At("HEAD"), cancellable = true)
     private void paradox$packetSent(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
         var client = Minecraft.getInstance();
-        if (GameConnection.activeOnClientThread((Connection) (Object) this)) {
-            Paradox.EVENTS.post(new PacketSentEvent(client, packet));
+        if (!GameConnection.activeOnClientThread((Connection) (Object) this)) return;
+        if (listener == null && Paradox.EVENTS.post(new PreSendEvent(client, packet)).cancelled()) {
+            ci.cancel();
+            return;
         }
+        Paradox.EVENTS.post(new PacketSentEvent(client, packet));
     }
 
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V", at = @At("HEAD"))

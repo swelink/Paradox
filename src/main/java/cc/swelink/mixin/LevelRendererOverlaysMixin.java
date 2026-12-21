@@ -1,6 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
+import cc.swelink.events.WorldRenderEvent;
 import cc.swelink.renderer.CombatLagRenderer;
 import cc.swelink.renderer.TargetEspRenderer;
 import cc.swelink.renderer.TargetStrafeRingRenderer;
@@ -37,5 +38,6 @@ public abstract class LevelRendererOverlaysMixin {
         Paradox.MODULES.get(PopEffectsModule.class).submit(pose, state, collector);
         Paradox.MODULES.get(PopChamsModule.class).submit(pose, state, collector);
         Paradox.MODULES.get(TrailModule.class).submit(pose, state, collector);
+        Paradox.EVENTS.post(new WorldRenderEvent(pose, state, collector));
     }
 }

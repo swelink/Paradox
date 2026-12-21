@@ -1,6 +1,7 @@
 package cc.swelink.utils.combat;
 
 import cc.swelink.Paradox;
+import cc.swelink.events.PreAttackEvent;
 import cc.swelink.systems.modules.combat.AntiBotModule;
 import cc.swelink.systems.modules.combat.StickyTargetModule;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,9 @@ public final class AttackUtils {
                 || target instanceof AbstractArrow arrow && !arrow.isAttackable()
                 || Paradox.MODULES.get(AntiBotModule.class).isBot(target)
                 || !Paradox.MODULES.get(StickyTargetModule.class).allows(client, target)) {
+            return false;
+        }
+        if (Paradox.EVENTS.post(new PreAttackEvent(client, target)).cancelled()) {
             return false;
         }
 

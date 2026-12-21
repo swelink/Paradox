@@ -87,6 +87,8 @@
     "GameRendererBlockHighlightMixin",
     "LevelRendererBlockHighlightMixin",
     "FirstPersonHandViewMixin",
+    "FirstPersonHandsAndItemsSilentSwapMixin",
+    "HudSilentSwapMixin",
     "FirstPersonSwingAnimationsMixin",
     "LivingEntitySwingSpeedMixin",
     "ChatScreenModuleListMixin",

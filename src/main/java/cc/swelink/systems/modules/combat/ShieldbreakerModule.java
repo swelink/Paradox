@@ -3,6 +3,7 @@ package cc.swelink.systems.modules.combat;
 import cc.swelink.events.AttackEvent;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -20,6 +21,7 @@ public final class ShieldbreakerModule extends Module {
     private final boolean Bypass = true;
 
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private LocalPlayer swappedPlayer;
     private int originalSlot = -1;
     private int axeSlot = -1;
@@ -31,11 +33,11 @@ public final class ShieldbreakerModule extends Module {
     }
 
     public void beforeAttack(Minecraft client, int entityId) {
-        if (SlotSelection.isOwned()) {
+        var player = client.player;
+        if (player == null || SlotSelection.isOwned() && !SlotSelection.owns(this, player.getInventory())) {
             return;
         }
-        var player = client.player;
-        if (!isEnabled() || player == null || client.level == null || client.gameMode == null || player.isSpectator()) {
+        if (!isEnabled() || client.level == null || client.gameMode == null || player.isSpectator()) {
             return;
         }
         var entity = client.level.getEntity(entityId);
@@ -54,8 +56,12 @@ public final class ShieldbreakerModule extends Module {
             return;
         }
 
-        int axe = InventoryUtils.findHotbar(player.getInventory(), stack -> stack.is(ItemTags.AXES));
-        if (axe < 0 || !AttributeSwap.swap(client, axe)) {
+        int axe = InventoryUtils.findHotbar(inventory, stack -> stack.is(ItemTags.AXES));
+        if (axe < 0 || !SlotSelection.begin(this, inventory, silentSwap.get())) {
+            return;
+        }
+        if (!AttributeSwap.swap(client, axe)) {
+            SlotSelection.complete(this, -1);
             return;
         }
         swappedPlayer = player;
@@ -67,7 +73,7 @@ public final class ShieldbreakerModule extends Module {
     public void tickSwap(Minecraft client) {
         ticks++;
         validateSwap(client);
-        if (originalSlot >= 0 && ticks >= restoreTick && !SlotSelection.isOwned()) {
+        if (originalSlot >= 0 && ticks >= restoreTick) {
             restore(client);
         }
     }
@@ -95,6 +101,7 @@ public final class ShieldbreakerModule extends Module {
     }
 
     private void clearSwap() {
+        SlotSelection.complete(this, -1);
         swappedPlayer = null;
         originalSlot = -1;
         axeSlot = -1;

@@ -27,15 +27,19 @@ public final class AutoCrystalModule extends Module {
     private final boolean Bypass = true;
 
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
+    private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final IntSetting placeDelay = addSetting(new IntSetting("Place delay", 1, 1, 20));
     private final IntSetting breakDelay = addSetting(new IntSetting("Break delay", 1, 1, 20));
     private final BooleanSetting obby = addSetting(new BooleanSetting("Obby", false));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private long ticks;
     private long switchTick;
     private long nextPlace;
     private long nextBreak;
     private int selectedSlot = -1;
+    private int originalSlot = -1;
+    private long lastUse;
     private boolean pendingObby;
 
     public AutoCrystalModule() {
@@ -49,14 +53,21 @@ public final class AutoCrystalModule extends Module {
         nextPlace = 0;
         nextBreak = 0;
         selectedSlot = -1;
+        originalSlot = -1;
+        lastUse = 0;
         pendingObby = obby.get();
+    }
+
+    @Override
+    protected void onDisable() {
+        swapBack(Minecraft.getInstance());
     }
 
     @Override
     public void tickInput(Minecraft client) {
         var player = client.player;
         if (!Gameplay.canAct(client) || client.gameMode == null || player.isUsingItem()
-                || SlotSelection.isOwned()) {
+                || SlotSelection.isOwned() && !SlotSelection.owns(this, player.getInventory())) {
             return;
         }
         ticks++;
@@ -65,9 +76,17 @@ public final class AutoCrystalModule extends Module {
         if (selectedSlot != currentSlot) {
             switchTick = selectedSlot < 0 ? ticks - switchDelay.get() : ticks;
             selectedSlot = currentSlot;
+            release();
+        }
+        HitResult inputHit = raycast.target() ? targetHit(client) : client.hitResult;
+        if (aimingAtSetup(client, inputHit)) {
+            lastUse = ticks;
+        }
+        if (originalSlot >= 0 && ticks - lastUse >= swapBackDelay.get()) {
+            swapBack(client);
+            return;
         }
 
-        HitResult inputHit = raycast.target() ? targetHit(client) : client.hitResult;
         if (inputHit instanceof EntityHitResult hit && hit.getEntity() instanceof EndCrystal crystal) {
             if (ticks >= nextBreak && crystal.isAlive() && AttackUtils.isInRange(player, hit)) {
                 var stack = player.getMainHandItem();
@@ -111,6 +130,14 @@ public final class AutoCrystalModule extends Module {
         HitResult base = RotationRaycast.firstBlock(rotation, player.blockInteractionRange(),
                 CrystalAuraModule::base);
         return base != null ? base : client.hitResult;
+    }
+
+    private boolean aimingAtSetup(Minecraft client, HitResult hit) {
+        if (hit instanceof EntityHitResult entityHit) {
+            return entityHit.getEntity() instanceof EndCrystal;
+        }
+        return hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
+                && (pendingObby && obby.get() || CrystalAuraModule.base(client.level.getBlockState(blockHit.getBlockPos())));
     }
 
     static boolean canPlaceCrystal(Minecraft client, BlockPos base) {
@@ -162,16 +189,32 @@ public final class AutoCrystalModule extends Module {
             if (player.getOffhandItem().is(item)) {
                 return InteractionHand.OFF_HAND;
             }
-            int slot = InventoryUtils.findHotbar(client.player.getInventory(), item);
-            if (slot < 0) {
+            var inventory = player.getInventory();
+            int slot = InventoryUtils.findHotbar(inventory, item);
+            int current = inventory.getSelectedSlot();
+            if (slot < 0 || !SlotSelection.begin(this, inventory, silentSwap.get()) || !SlotSelection.select(this, inventory, slot)) {
                 return null;
             }
-            player.getInventory().setSelectedSlot(slot);
+            if (originalSlot < 0) originalSlot = current;
             SlotSelection.syncCarriedItem(client);
             selectedSlot = slot;
             switchTick = ticks;
         }
+        lastUse = ticks;
         return ticks - switchTick >= switchDelay.get() ? InteractionHand.MAIN_HAND : null;
+    }
+
+    private void swapBack(Minecraft client) {
+        if (originalSlot < 0) return;
+        SlotSelection.complete(this, originalSlot);
+        SlotSelection.syncCarriedItem(client);
+        selectedSlot = originalSlot;
+        originalSlot = -1;
+    }
+
+    private void release() {
+        SlotSelection.complete(this, -1);
+        originalSlot = -1;
     }
 
     private static boolean hasItem(Minecraft client, Item item) {

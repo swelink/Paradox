@@ -2,6 +2,7 @@ package cc.swelink.utils.world;
 
 import cc.swelink.Paradox;
 import cc.swelink.mixin.KeyMappingAccessor;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.Setting;
 import cc.swelink.utils.combat.AimPointSettings;
@@ -30,6 +31,7 @@ import java.util.function.Consumer;
 public abstract class BlockInteractionController<T extends BlockInteractionController.BlockTarget> {
     private static final int AIM_GRACE_TICKS = 5;
     private static final float CAMERA_TOLERANCE = 0.5f;
+    private static final Rotation NO_OFFSET = new Rotation(0, 0);
     public interface BlockTarget {
         BlockPos position();
         BlockHitResult hit();
@@ -43,6 +45,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
 
     private final IntSetting placeDelay = new IntSetting("Place delay", 1, 0, 20);
     private final IntSetting switchDelay = new IntSetting("Switch delay", 1, 0, 20);
+    private final BooleanSetting silentSwap = new BooleanSetting("Silent swap", false);
     private final RotationSettings rotations;
     private final AimPointSettings aim;
     private final Object owner;
@@ -62,6 +65,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
     private long tickBoundary;
     private long useBoundary = -1;
     private Rotation lastAim;
+    private Rotation aimOffset = NO_OFFSET;
     private long lastAimTick;
 
     protected BlockInteractionController(Object owner, BooleanSupplier enabled,
@@ -71,8 +75,13 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         this.refreshMovingTarget = refreshMovingTarget;
         register.accept(placeDelay);
         register.accept(switchDelay);
+        register.accept(silentSwap);
         rotations = new RotationSettings(register);
         aim = new AimPointSettings(register, false);
+    }
+
+    public boolean silentSwap() {
+        return silentSwap.get();
     }
 
     public boolean hasTarget() {
@@ -83,8 +92,16 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         return rotations;
     }
 
+    public Rotation aimOffset() {
+        return aimOffset;
+    }
+
     public AimPointSettings aim() {
         return aim;
+    }
+
+    public Setting<Integer> placeDelaySetting() {
+        return placeDelay;
     }
 
     public int placeDelayTicks() {
@@ -121,6 +138,10 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
 
     protected boolean holdSelection() {
         return false;
+    }
+
+    protected boolean canInteract(Minecraft client, T target) {
+        return true;
     }
 
     protected boolean holdLastAim() {
@@ -242,7 +263,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
             return;
         }
         if (ticks < nextPlace || ticks - switchTick < switchDelay.get()
-                || !holding(client, target)) {
+                || !holding(client, target) || !canInteract(client, target)) {
             return;
         }
         var camera = new Rotation(client.player.getYRot(), client.player.getXRot());
@@ -319,7 +340,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         }
         int slot = slotFor(client, target);
         var inventory = client.player.getInventory();
-        if (slot < 0 || !SlotSelection.begin(owner, inventory)) {
+        if (slot < 0 || !SlotSelection.begin(owner, inventory, silentSwap.get())) {
             target = null;
             return false;
         }
@@ -355,6 +376,8 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
             if (nearest != null) base = nearest.hit().getLocation();
         }
         var tracked = RotationUtils.lookAt(eyes, aim.track(hit.getBlockPos(), base, area, eyes));
+        var untracked = RotationUtils.lookAt(eyes, RotationUtils.nearestPoint(base, area));
+        aimOffset = new Rotation(RotationUtils.yawDifference(untracked.yaw(), tracked.yaw()), tracked.pitch() - untracked.pitch());
         if (matches(target, traceTarget(client, target, tracked))) return tracked;
         var fallback = RotationUtils.lookAt(eyes, base);
         return matches(target, traceTarget(client, target, fallback)) ? fallback : RotationUtils.lookAt(eyes, target.aim());

@@ -37,6 +37,7 @@ public final class AutoMaceModule extends Module {
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private LocalPlayer swappedPlayer;
     private LocalPlayer sourcePlayer;
     private Item sourceItem;
@@ -118,7 +119,7 @@ public final class AutoMaceModule extends Module {
         if (breakShield && InventoryUtils.findHotbar(player.getInventory(), stack -> stack.is(ItemTags.AXES)) < 0) {
             return;
         }
-        if (!SlotSelection.begin(this, player.getInventory())) {
+        if (!SlotSelection.begin(this, player.getInventory(), silentSwap.get())) {
             return;
         }
         swappedPlayer = player;

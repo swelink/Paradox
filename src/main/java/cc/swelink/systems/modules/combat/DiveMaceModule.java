@@ -76,6 +76,7 @@ public final class DiveMaceModule extends Module {
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting);
     private LocalPlayer owner;
@@ -402,7 +403,7 @@ public final class DiveMaceModule extends Module {
 
     private boolean beginSlot(Minecraft client) {
         var inventory = client.player.getInventory();
-        if (!SlotSelection.begin(this, inventory)) return false;
+        if (!SlotSelection.begin(this, inventory, silentSwap.get())) return false;
         originalSlot = inventory.getSelectedSlot();
         return true;
     }

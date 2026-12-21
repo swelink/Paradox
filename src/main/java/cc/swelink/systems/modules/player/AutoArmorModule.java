@@ -1,6 +1,7 @@
 package cc.swelink.systems.modules.player;
 
 import cc.swelink.mixin.LocalPlayerInputAccess;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
@@ -32,6 +33,7 @@ public final class AutoArmorModule extends Module {
     private final ModeSetting swapMode = addSetting(new ModeSetting("Swap mode", "Vanilla", "Vanilla", "Click"));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private int originalSlot = -1;
     private long ticks;
     private long useTick = -1;
@@ -90,7 +92,7 @@ public final class AutoArmorModule extends Module {
             return true;
         }
         if (hotbar != inventory.getSelectedSlot()) {
-            if (!SlotSelection.begin(this, inventory)) return false;
+            if (!SlotSelection.begin(this, inventory, silentSwap.get())) return false;
             originalSlot = inventory.getSelectedSlot();
             AttributeSwap.swap(client, hotbar);
             if (switchDelay.get() > 0) {

@@ -3,6 +3,7 @@ package cc.swelink.systems.modules.combat;
 import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -20,6 +21,7 @@ public final class KeyWindModule extends Module {
 
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
     private final IntSetting switchBackDelay = addSetting(new IntSetting("Swap back delay", 1, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private int originalSlot = -1;
     private int selectedSlot = -1;
     private boolean thrown;
@@ -43,7 +45,7 @@ public final class KeyWindModule extends Module {
         int slot = player.getMainHandItem().is(Items.WIND_CHARGE) ? inventory.getSelectedSlot()
                 : InventoryUtils.findHotbar(inventory, Items.WIND_CHARGE);
         if (slot < 0 || player.getCooldowns().isOnCooldown(inventory.getItem(slot))
-                || !SlotSelection.begin(this, inventory)) {
+                || !SlotSelection.begin(this, inventory, silentSwap.get())) {
             setEnabled(false);
             return;
         }

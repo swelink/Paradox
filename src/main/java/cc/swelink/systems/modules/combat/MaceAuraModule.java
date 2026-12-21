@@ -40,9 +40,9 @@ public final class MaceAuraModule extends Module {
     private final BooleanSetting shieldBreaker = addSetting(new BooleanSetting("Shield breaker", true));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
-    private final IntSetting range = addSetting(new IntSetting("Range", 6, 1, 6));
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting);
     private LocalPlayer swappedPlayer;
@@ -130,7 +130,7 @@ public final class MaceAuraModule extends Module {
         if (breakShield && InventoryUtils.findHotbar(player.getInventory(), stack -> stack.is(ItemTags.AXES)) < 0) {
             return;
         }
-        if (!SlotSelection.begin(this, player.getInventory())) {
+        if (!SlotSelection.begin(this, player.getInventory(), silentSwap.get())) {
             return;
         }
         swappedPlayer = player;
@@ -155,7 +155,7 @@ public final class MaceAuraModule extends Module {
     }
 
     private void attackMace(Minecraft client) {
-        if (!canSmash(client) || !validAttackTarget(client, attackTarget)) {
+        if (!canSmash(client) || !validTarget(client, attackTarget)) {
             restore(client);
             return;
         }
@@ -217,7 +217,7 @@ public final class MaceAuraModule extends Module {
 
     private Player currentTarget(Minecraft client) {
         var target = waitingForMace ? attackTarget : findTarget(client);
-        if (!validAttackTarget(client, target)) {
+        if (!validTarget(client, target)) {
             return null;
         }
         Rotation rotation = rotations.silent() ? Paradox.ROTATIONS.packetRotation() : null;
@@ -229,15 +229,7 @@ public final class MaceAuraModule extends Module {
     }
 
     private boolean validTarget(Minecraft client, Player target) {
-        return TargetFinder.eligible(client, target, raycast.target()) && inRange(client, target);
-    }
-
-    private boolean inRange(Minecraft client, Player target) {
-        return TargetFinder.hitboxDistanceSqr(client.player.getEyePosition(), target) <= range.get() * range.get();
-    }
-
-    private boolean validAttackTarget(Minecraft client, Player target) {
-        return validTarget(client, target) && isInHeldItemRange(client.player, target);
+        return TargetFinder.eligible(client, target, raycast.target()) && isInHeldItemRange(client.player, target);
     }
 
     private boolean isInHeldItemRange(LocalPlayer player, Player target) {
@@ -249,7 +241,7 @@ public final class MaceAuraModule extends Module {
 
     private Player findTarget(Minecraft client) {
         var eyes = client.player.getEyePosition();
-        return TargetFinder.nearest(client, raycast.target(), target -> inRange(client, target)
+        return TargetFinder.nearest(client, raycast.target(), target -> isInHeldItemRange(client.player, target)
                 && Math.abs(RotationUtils.yawDifference(client.player.getYRot(),
                         RotationUtils.lookAt(eyes, aim.base(target, eyes)).yaw())) <= fov.get() / 2f,
                 target -> TargetFinder.hitboxDistanceSqr(eyes, target));

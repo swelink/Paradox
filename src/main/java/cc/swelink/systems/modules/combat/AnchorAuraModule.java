@@ -81,6 +81,16 @@ public final class AnchorAuraModule extends Module {
         protected boolean keepAimingBetweenInteractions() {
             return true;
         }
+
+        @Override
+        protected boolean restoreAfterUse() {
+            return false;
+        }
+
+        @Override
+        protected boolean canInteract(Minecraft client, Target target) {
+            return target.slot() < 0 || client.player.tickCount - chargedAt >= explodeDelay.get();
+        }
     };
     private BlockPos detonating;
     private BlockPos charged;
@@ -178,8 +188,7 @@ public final class AnchorAuraModule extends Module {
                 && charge < RespawnAnchorBlock.MAX_CHARGES) return null;
         detonating = anchor;
         var safeAnchor = Paradox.MODULES.get(SafeAnchorModule.class);
-        if (safeAnchor.busy(client) || !safeAnchor.allowsDetonation(client, anchor)
-                || player.tickCount - chargedAt < explodeDelay.get()) return null;
+        if (safeAnchor.busy(client) || !safeAnchor.allowsDetonation(client, anchor)) return null;
         return new Target(anchor, hit, hit.getLocation(), item, false, explodeSlot.get() - 1);
     }
 

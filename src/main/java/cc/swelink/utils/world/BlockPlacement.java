@@ -27,8 +27,15 @@ public final class BlockPlacement {
     private static final double[] FACE_POINTS = {0, 0.35, -0.35};
     private static final double EDGE_INSET = 0.001;
 
-    public record Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item)
+    public record Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item, int slot)
             implements BlockInteractionController.BlockTarget {
+        public Target(BlockPos position, BlockHitResult hit, Vec3 aim, Item item) {
+            this(position, hit, aim, item, -1);
+        }
+
+        public Target withSlot(int slot) {
+            return new Target(position, hit, aim, item, slot);
+        }
     }
 
     private BlockPlacement() {
@@ -42,6 +49,28 @@ public final class BlockPlacement {
             if (placeable(stack)) return stack.getItem();
         }
         return null;
+    }
+
+    public static int stockedSlot(Inventory inventory) {
+        int selected = inventory.getSelectedSlot();
+        int last = placeable(inventory.getSelectedItem()) ? selected : -1;
+        if (last >= 0 && inventory.getSelectedItem().getCount() > 1) return selected;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (!placeable(stack)) continue;
+            if (stack.getCount() > 1) return slot;
+            if (last < 0) last = slot;
+        }
+        return last;
+    }
+
+    public static int hotbarCount(Inventory inventory, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
     }
 
     public static int hotbarBlocks(Inventory inventory) {
@@ -156,7 +185,7 @@ public final class BlockPlacement {
                 && hit.getBlockPos().relative(hit.getDirection()).equals(target.position());
     }
 
-    private static boolean supports(Minecraft client, BlockPos pos, BlockState state) {
+    public static boolean supports(Minecraft client, BlockPos pos, BlockState state) {
         return !state.canBeReplaced() && !state.hasBlockEntity() && !state.getShape(client.level, pos).isEmpty();
     }
 

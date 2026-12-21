@@ -36,6 +36,7 @@ public final class AutoExpModule extends Module {
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 1, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
     private boolean repairing;
@@ -112,7 +113,7 @@ public final class AutoExpModule extends Module {
         }
         var inventory = player.getInventory();
         int slot = InventoryUtils.findHotbar(inventory, Items.EXPERIENCE_BOTTLE);
-        if (slot < 0 || !SlotSelection.begin(this, inventory)) return;
+        if (slot < 0 || !SlotSelection.begin(this, inventory, silentSwap.get())) return;
         originalSlot = inventory.getSelectedSlot();
         if (!SlotSelection.select(this, inventory, slot)) {
             SlotSelection.complete(this, -1);

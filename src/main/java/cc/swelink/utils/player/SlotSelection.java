@@ -4,10 +4,13 @@ import cc.swelink.mixin.MultiPlayerGameModeInvoker;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 public final class SlotSelection {
     private static Object owner;
     private static Inventory inventory;
+    private static int shownSlot = -1;
+    private static boolean silent;
 
     private SlotSelection() {
     }
@@ -20,6 +23,10 @@ public final class SlotSelection {
     }
 
     public static boolean begin(Object requestedOwner, Inventory requestedInventory) {
+        return begin(requestedOwner, requestedInventory, false);
+    }
+
+    public static boolean begin(Object requestedOwner, Inventory requestedInventory, boolean silentSwap) {
         if (requestedOwner == null || requestedInventory == null) {
             return false;
         }
@@ -30,6 +37,8 @@ public final class SlotSelection {
         if (owner != null && owner != requestedOwner) {
             return false;
         }
+        if (owner == null) shownSlot = requestedInventory.getSelectedSlot();
+        silent = silentSwap;
         owner = requestedOwner;
         inventory = requestedInventory;
         return true;
@@ -37,6 +46,18 @@ public final class SlotSelection {
 
     public static boolean owns(Object requestedOwner, Inventory requestedInventory) {
         return owner == requestedOwner && inventory == requestedInventory;
+    }
+
+    public static int shownSlot(Inventory current, int selected) {
+        return hidden(current) ? shownSlot : selected;
+    }
+
+    public static ItemStack shownItem(Inventory current, ItemStack selected) {
+        return hidden(current) ? current.getItem(shownSlot) : selected;
+    }
+
+    private static boolean hidden(Inventory current) {
+        return silent && owner != null && inventory == current && Inventory.isHotbarSlot(shownSlot);
     }
 
     public static boolean isOwned() {

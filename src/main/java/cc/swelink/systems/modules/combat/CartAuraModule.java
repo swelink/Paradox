@@ -261,7 +261,7 @@ public final class CartAuraModule extends Module {
             int slot = InventoryUtils.findHotbar(player.getInventory(), stack -> flameBow(client, stack));
             if (slot < 0 || player.getProjectile(player.getInventory().getItem(slot)).isEmpty() || findShot(client) == null) return;
             var inventory = player.getInventory();
-            if (!SlotSelection.begin(this, inventory)) return;
+            if (!SlotSelection.begin(this, inventory, interaction.silentSwap())) return;
             originalSlot = inventory.getSelectedSlot();
             bowSlot = slot;
             if (!SlotSelection.select(this, inventory, slot)) {

@@ -1,6 +1,7 @@
 package cc.swelink.systems.modules.combat;
 
 import cc.swelink.Paradox;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -27,6 +28,7 @@ public final class PearlCatchModule extends Module {
     private static final int TIMEOUT = 2400;
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
     private int originalSlot = -1;
@@ -90,7 +92,7 @@ public final class PearlCatchModule extends Module {
         var player = client.player;
         var inventory = player.getInventory();
         if (originalSlot < 0) {
-            if (!SlotSelection.begin(this, inventory)) return;
+            if (!SlotSelection.begin(this, inventory, silentSwap.get())) return;
             originalSlot = inventory.getSelectedSlot();
             if (!select(client, Items.ENDER_PEARL)) setEnabled(false);
             return;

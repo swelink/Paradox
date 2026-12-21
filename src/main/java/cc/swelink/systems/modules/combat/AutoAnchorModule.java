@@ -3,6 +3,7 @@ package cc.swelink.systems.modules.combat;
 import cc.swelink.Paradox;
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.PreTickEvent;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
@@ -32,6 +33,7 @@ public final class AutoAnchorModule extends Module {
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting explodeSlot = addSetting(new IntSetting("Explode slot", 1, 1, 9).bounded());
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private ClientLevel level;
     private BlockPos anchor;
     private boolean waitingForRemoval;
@@ -90,7 +92,7 @@ public final class AutoAnchorModule extends Module {
             clearExplodeReturn();
             return;
         }
-        if (!SlotSelection.begin(this, inventory)) return;
+        if (!SlotSelection.begin(this, inventory, silentSwap.get())) return;
         SlotSelection.select(this, inventory, slot);
         SlotSelection.syncCarriedItem(client);
         SlotSelection.complete(this, -1);
@@ -171,7 +173,7 @@ public final class AutoAnchorModule extends Module {
 
     private boolean prepareSlot(Minecraft client, int slot) {
         var inventory = client.player.getInventory();
-        if (!SlotSelection.begin(this, inventory)) {
+        if (!SlotSelection.begin(this, inventory, silentSwap.get())) {
             return false;
         }
         int currentSlot = inventory.getSelectedSlot();

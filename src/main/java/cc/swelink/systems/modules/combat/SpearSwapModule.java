@@ -28,6 +28,7 @@ public final class SpearSwapModule extends Module {
     private final IntSetting attacks = addSetting(new IntSetting("Attacks", 1, 1, 10));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final IntSetting cooldown = addSetting(new IntSetting("Cooldown", 0, 0, 10));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private LocalPlayer swappedPlayer;
     private int originalSlot = -1;
     private int spearSlot = -1;
@@ -75,7 +76,7 @@ public final class SpearSwapModule extends Module {
             return;
         }
         var inventory = player.getInventory();
-        if (!SlotSelection.begin(this, inventory)) {
+        if (!SlotSelection.begin(this, inventory, silentSwap.get())) {
             return;
         }
         swappedPlayer = player;

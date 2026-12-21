@@ -65,6 +65,7 @@ public final class PearlGrapplerModule extends Module {
     private final IntSetting switchBackDelay = addSetting(new IntSetting("Swap back delay", 1, 1, 20));
     private final BooleanSetting predict = addSetting(new BooleanSetting("Predict", true));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private LocalPlayer player;
     private int originalSlot = -1;
@@ -129,7 +130,7 @@ public final class PearlGrapplerModule extends Module {
         }
         var inventory = player.getInventory();
         if (originalSlot < 0) {
-            if (plan == null || !SlotSelection.begin(this, inventory)) return;
+            if (plan == null || !SlotSelection.begin(this, inventory, silentSwap.get())) return;
             originalSlot = inventory.getSelectedSlot();
             int slot = InventoryUtils.findHotbar(inventory, Items.ENDER_PEARL);
             if (slot < 0 || !SlotSelection.select(this, inventory, slot)) {

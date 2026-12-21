@@ -74,6 +74,11 @@ public final class SafeAnchorModule extends Module {
         }
 
         @Override
+        protected boolean restoreAfterUse() {
+            return false;
+        }
+
+        @Override
         protected BlockHitResult traceTarget(Minecraft client, Target target, Rotation rotation) {
             return trace(client, client.player.getEyePosition(), rotation.direction(), target.hit().getBlockPos());
         }

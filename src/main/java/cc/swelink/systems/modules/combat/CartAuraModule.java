@@ -510,7 +510,7 @@ public final class CartAuraModule extends Module {
 
     @EventHandler(priority = 221)
     private void onPreTick(PreTickEvent event) {
-        if (restorePending && boundary != releaseBoundary) restoreSlot(event.client());
+        if (restorePending && boundary - releaseBoundary >= interaction.swapBackDelayTicks()) restoreSlot(event.client());
         interaction.tickSwap(event.client());
     }
 

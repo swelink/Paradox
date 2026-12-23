@@ -184,7 +184,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     protected void init() {
-        manager.get(AutoAnchorModule.class).cancelForScreen();
+        manager.get(AutoAnchorModule.class).cancelForScreen(Minecraft.getInstance());
         if (detached) {
             detached = false;
             closing = false;

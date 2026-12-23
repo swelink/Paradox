@@ -45,6 +45,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
 
     private final IntSetting placeDelay = new IntSetting("Place delay", 1, 0, 20);
     private final IntSetting switchDelay = new IntSetting("Switch delay", 1, 0, 20);
+    private final IntSetting swapBackDelay = new IntSetting("Swap back delay", 1, 1, 20);
     private final BooleanSetting silentSwap = new BooleanSetting("Silent swap", false);
     private final RotationSettings rotations;
     private final AimPointSettings aim;
@@ -75,6 +76,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
         this.refreshMovingTarget = refreshMovingTarget;
         register.accept(placeDelay);
         register.accept(switchDelay);
+        register.accept(swapBackDelay);
         register.accept(silentSwap);
         rotations = new RotationSettings(register);
         aim = new AimPointSettings(register, false);
@@ -110,6 +112,10 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
 
     public int switchDelayTicks() {
         return switchDelay.get();
+    }
+
+    public int swapBackDelayTicks() {
+        return swapBackDelay.get();
     }
 
     public int predictionWaitTicks() {
@@ -413,6 +419,10 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
                 && swappedPlayer.getInventory().getSelectedSlot() == selectedSlot;
     }
 
+    private boolean waitingToSwapBack(Minecraft client) {
+        return useTick >= 0 && ticks - useTick < swapBackDelay.get() && active(client) && ownsSelection(client);
+    }
+
     private void restore(Minecraft client) {
         target = null;
         if (useTick == ticks || useBoundary == tickBoundary) {
@@ -423,6 +433,7 @@ public abstract class BlockInteractionController<T extends BlockInteractionContr
             restorePending = false;
             return;
         }
+        if (waitingToSwapBack(client)) return;
         if (client.player == swappedPlayer && client.level == swappedPlayer.level()) {
             if (ownsSelection(client)) {
                 SlotSelection.select(owner, swappedPlayer.getInventory(), originalSlot);

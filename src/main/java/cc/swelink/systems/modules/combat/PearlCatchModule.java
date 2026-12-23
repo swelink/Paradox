@@ -28,6 +28,7 @@ public final class PearlCatchModule extends Module {
     private static final int TIMEOUT = 2400;
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting throwDelay = addSetting(new IntSetting("Throw delay", 1, 0, 20));
+    private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 1, 1, 20));
     private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting, false);
@@ -36,6 +37,7 @@ public final class PearlCatchModule extends Module {
     private int ticks;
     private int switchedAt;
     private int readyAt = -1;
+    private int thrownAt;
     private boolean windCharge;
     private boolean switchPending;
     private boolean finished;
@@ -49,7 +51,7 @@ public final class PearlCatchModule extends Module {
     protected void onEnable() {
         var player = Minecraft.getInstance().player;
         originalSlot = selectedSlot = readyAt = -1;
-        ticks = switchedAt = 0;
+        ticks = switchedAt = thrownAt = 0;
         windCharge = switchPending = finished = false;
         if (!ItemUse.canUse(player) || InventoryUtils.findHotbar(player.getInventory(), Items.ENDER_PEARL) < 0
                 || InventoryUtils.findHotbar(player.getInventory(), Items.WIND_CHARGE) < 0) {
@@ -78,17 +80,18 @@ public final class PearlCatchModule extends Module {
             return;
         }
         var player = client.player;
-        if (originalSlot >= 0) rotations.request(client, aim.trackVertical(player, player.getEyePosition(), above(player), yaw,
+        if (originalSlot >= 0 && !finished) rotations.request(client, aim.trackVertical(player, player.getEyePosition(), above(player), yaw,
                 rotations.current(client)), 10);
     }
 
     @Override
     public void tickInput(Minecraft client) {
         if (waitingForScreen(client)) return;
-        if (!valid(client) || finished) {
+        if (!valid(client) || finished && ticks - thrownAt >= swapBackDelay.get()) {
             setEnabled(false);
             return;
         }
+        if (finished) return;
         var player = client.player;
         var inventory = player.getInventory();
         if (originalSlot < 0) {
@@ -124,6 +127,7 @@ public final class PearlCatchModule extends Module {
         readyAt = -1;
         if (windCharge) {
             finished = true;
+            thrownAt = ticks;
         } else {
             windCharge = switchPending = true;
         }

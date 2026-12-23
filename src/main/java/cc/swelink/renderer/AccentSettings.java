@@ -38,6 +38,14 @@ public final class AccentSettings {
         return is(THEME) ? ThemeColors.secondary() : primary();
     }
 
+    public int textPrimary() {
+        return is(THEME) ? ThemeColors.readable(primary()) : primary();
+    }
+
+    public int textSecondary() {
+        return is(THEME) ? ThemeColors.readable(secondary()) : secondary();
+    }
+
     private boolean is(String choice) {
         return mode.get().equals(choice);
     }

@@ -222,8 +222,8 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             for (var released : releasedRows) {
                 visibleRows.add(released);
             }
-            int primary = colors.primary();
-            int secondary = colors.secondary();
+            int primary = colors.textPrimary();
+            int secondary = colors.textSecondary();
             float phase = ThemeColors.wavePhase();
             var drawOrder = new ArrayList<Integer>(total);
             for (int i = count; i < total; i++) drawOrder.add(i);

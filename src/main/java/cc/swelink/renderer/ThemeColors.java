@@ -3,7 +3,12 @@ package cc.swelink.renderer;
 import cc.swelink.Paradox;
 import cc.swelink.systems.modules.client.ClickGuiModule;
 
+import net.minecraft.util.ARGB;
+
 public final class ThemeColors {
+    private static final float READABLE_LUMA = 68;
+    private static final float READABLE_PEAK = 170;
+
     public static Theme theme() {
         return Paradox.MODULES.get(ClickGuiModule.class).theme();
     }
@@ -34,6 +39,17 @@ public final class ThemeColors {
 
     public static int muted() {
         return theme().muted;
+    }
+
+    public static int readable(int color) {
+        float red = ARGB.red(color);
+        float green = ARGB.green(color);
+        float blue = ARGB.blue(color);
+        float peak = Math.max(red, Math.max(green, blue));
+        float luma = 0.299f * red + 0.587f * green + 0.114f * blue;
+        if (peak == 0) return color;
+        float scale = Math.clamp(Math.max(READABLE_LUMA / luma, READABLE_PEAK / peak), 1, 255 / peak);
+        return ARGB.color(ARGB.alpha(color), Math.round(red * scale), Math.round(green * scale), Math.round(blue * scale));
     }
 
     public static float wavePhase() {

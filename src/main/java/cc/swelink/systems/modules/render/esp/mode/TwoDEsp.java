@@ -43,13 +43,17 @@ public final class TwoDEsp extends EspMode {
         }
     }
 
-    public void drawBox(Renderer2D renderer, float x, float y, float width, float height, float healthFraction) {
-        int color = module.color();
-        if (fill.get() > 0) {
-            renderer.fill(x, y, width, height, ARGB.color(Math.round(255 * fill.get() / 100f), color));
+    public static void drawFrame(Renderer2D renderer, float x, float y, float width, float height, int color,
+                                 int fillPercent, int thickness) {
+        if (fillPercent > 0) {
+            renderer.fill(x, y, width, height, ARGB.color(Math.round(255 * fillPercent / 100f), color));
         }
-        renderer.sdf.border(x - 1, y - 1, width + 2, height + 2, 0, thickness.get() + 2, 0xCC101014);
-        renderer.sdf.border(x, y, width, height, 0, thickness.get(), color);
+        renderer.sdf.border(x - 1, y - 1, width + 2, height + 2, 0, thickness + 2, 0xCC101014);
+        renderer.sdf.border(x, y, width, height, 0, thickness, color);
+    }
+
+    public void drawBox(Renderer2D renderer, float x, float y, float width, float height, float healthFraction) {
+        drawFrame(renderer, x, y, width, height, module.color(), fill.get(), thickness.get());
         if (health.get()) {
             float amount = Math.clamp(healthFraction, 0, 1);
             renderer.fill(x - 6, y - 1, 4, height + 2, 0xDD101014);

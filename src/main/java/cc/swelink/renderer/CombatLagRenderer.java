@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -62,6 +63,7 @@ public final class CombatLagRenderer {
     private static final Map<Identifier, RenderType> FLAT_GHOST_DEPTH_TYPES = new HashMap<>();
     public static final int GHOST_COLOR = ARGB.white(191);
     private static final int GHOST_BOX_COLOR = ARGB.white(60);
+    private static final Identifier OPAQUE_TEXTURE = Identifier.withDefaultNamespace("textures/block/white_concrete.png");
     private static final int[][] FACES = {
             {0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
             {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}
@@ -176,6 +178,15 @@ public final class CombatLagRenderer {
     }
 
     public static void drawBox(AABB box, int fill, PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {
+        drawBox(box, fill, BOX, pose, state, collector);
+    }
+
+    public static void outlineBox(AABB box, int color, PoseStack pose, LevelRenderState state, SubmitNodeCollector collector) {
+        drawBox(box, color, RenderTypes.outline(OPAQUE_TEXTURE), pose, state, collector);
+    }
+
+    private static void drawBox(AABB box, int fill, RenderType type, PoseStack pose, LevelRenderState state,
+                                SubmitNodeCollector collector) {
         if (box == null) return;
         var camera = state.cameraRenderState.pos;
         var corners = new Vec3[8];
@@ -184,7 +195,7 @@ public final class CombatLagRenderer {
                     (index & 2) == 0 ? box.minY : box.maxY,
                     (index & 4) == 0 ? box.minZ : box.maxZ).subtract(camera);
         }
-        collector.submitCustomGeometry(pose, BOX, (transform, vertices) -> {
+        collector.submitCustomGeometry(pose, type, (transform, vertices) -> {
             var matrix = transform.pose();
             for (var face : FACES) {
                 for (int index : face) vertex(vertices, matrix, corners[index], fill);
@@ -193,6 +204,6 @@ public final class CombatLagRenderer {
     }
 
     private static void vertex(VertexConsumer vertices, Matrix4f matrix, Vec3 point, int color) {
-        vertices.addVertex(matrix, (float) point.x, (float) point.y, (float) point.z).setColor(color);
+        vertices.addVertex(matrix, (float) point.x, (float) point.y, (float) point.z).setUv(0.5f, 0.5f).setColor(color);
     }
 }

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public final class GlowEsp extends EspMode {
     public static final Identifier POST_EFFECT = Paradox.id("esp_glow");
@@ -23,15 +24,15 @@ public final class GlowEsp extends EspMode {
 
     public int color(Entity entity, float partialTicks) {
         int color = module.color();
-        return scale(tag(hurt.get() ? TargetEspRenderer.hurtColor(entity, color, partialTicks) : color),
-                entity, partialTicks);
+        return color(hurt.get() ? TargetEspRenderer.hurtColor(entity, color, partialTicks) : color,
+                entity.getPosition(partialTicks).add(0, entity.getBbHeight() / 2, 0));
     }
 
-    private static int scale(int color, Entity entity, float partialTicks) {
+    public static int color(int color, Vec3 center) {
         var camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        double distance = entity.getPosition(partialTicks).add(0, entity.getBbHeight() / 2, 0).distanceTo(camera);
+        double distance = center.distanceTo(camera);
         int level = (int) Math.round(HALF_SIZE_DISTANCE / (HALF_SIZE_DISTANCE + distance) * SCALE_LEVELS);
-        return color & 0xFFFFF8F8 | (level >> 3) << 8 | level & 7;
+        return tag(color) & 0xFFFFF8F8 | (level >> 3) << 8 | level & 7;
     }
 
     private static int tag(int color) {

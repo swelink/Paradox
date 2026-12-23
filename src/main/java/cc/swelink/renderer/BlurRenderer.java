@@ -67,6 +67,7 @@ public final class BlurRenderer implements AutoCloseable {
             solidWidth = MENU_GLASS_SPLIT;
             solidColor = tint;
         }
+        shadow(renderer, x, y, width, height, radius);
         glass.target().roundedSurface(renderer, x, y, width, height, radius, glass.downsample, glass.passes, tint,
                 Pipelines.FROSTED_GLASS, solidWidth, solidColor, edges);
     }
@@ -74,7 +75,14 @@ public final class BlurRenderer implements AutoCloseable {
 
     public synchronized void hudGlass(Renderer2D renderer, float x, float y, float width, float height,
                                       float radius, int tint) {
-        frostedGlass(renderer, Glass.HUD, x, y, width, height, radius, tint, MENU_GLASS_SPLIT, tint, 0);
+        FROSTED_HUD.roundedSurface(renderer, x, y, width, height, radius, Glass.HUD.downsample, Glass.HUD.passes, tint,
+                Pipelines.FROSTED_GLASS, MENU_GLASS_SPLIT, tint, 0);
+    }
+
+    public static void shadow(Renderer2D renderer, float x, float y, float width, float height, float radius) {
+        if (!ThemeColors.shadows()) return;
+        group(renderer);
+        renderer.sdf.shadow(x, y, width, height, radius);
     }
 
     public synchronized void frostedGlassShape(Renderer2D renderer, float x, float y, float width, float height, int tint,

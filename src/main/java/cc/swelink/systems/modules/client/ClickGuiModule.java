@@ -10,6 +10,7 @@ import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.Theme;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ColorSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
@@ -50,6 +51,7 @@ public class ClickGuiModule extends Module {
             Arrays.stream(TextRenderer.Family.values()).map(value -> value.title).toArray(String[]::new))
             .onChanged(choice -> TextRenderer.family(TextRenderer.Family.named(choice))));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
+    private final BooleanSetting shadows = addSetting(new BooleanSetting("Shadows", true));
     private final ClickGuiScreen screen;
     private final ModuleManager manager;
     private boolean returning;
@@ -151,6 +153,10 @@ public class ClickGuiModule extends Module {
 
     public ModeSetting animation() {
         return animation;
+    }
+
+    public boolean shadows() {
+        return shadows.get();
     }
 
     public Theme theme() {

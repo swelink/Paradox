@@ -1,11 +1,13 @@
 package cc.swelink.utils.hud;
 
+import cc.swelink.Paradox;
 import cc.swelink.gui.screens.HudEditorScreen;
 import cc.swelink.renderer.GuiViewport;
 import cc.swelink.renderer.UiScale;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.systems.hud.HudElement;
+import cc.swelink.systems.hud.PlacedHudElement;
 import com.google.gson.JsonObject;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -14,9 +16,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 
+import java.util.ArrayList;
+
 public final class HudPlacement {
     private static final float EDGE_SNAP = 12;
-    public static final float GRID = 16;
+    private static final float GUIDE_SNAP = 6;
     private final boolean snapToEdges;
     private final float initialCenterOffset;
     private float horizontal;
@@ -31,6 +35,8 @@ public final class HudPlacement {
     private float dragX;
     private float dragY;
     private boolean dragging;
+    private float guideX = Float.NaN;
+    private float guideY = Float.NaN;
     private boolean horizontalAnchor;
     private boolean centerSnap;
     private boolean centered;
@@ -111,13 +117,12 @@ public final class HudPlacement {
         return client.gui.screen() instanceof ChatScreen || client.gui.screen() instanceof HudEditorScreen;
     }
 
-    public static float gridCell(float extent) {
-        int cells = Math.max(2, Math.round(extent / GRID / 2) * 2);
-        return extent / cells;
+    public float guideX() {
+        return guideX;
     }
 
-    public static boolean gridActive(Minecraft client) {
-        return client.gui.screen() instanceof HudEditorScreen;
+    public float guideY() {
+        return guideY;
     }
 
     public void update(Minecraft client, float width, float height) {
@@ -222,6 +227,7 @@ public final class HudPlacement {
 
     public void stopDragging() {
         dragging = false;
+        guideX = guideY = Float.NaN;
     }
 
     public boolean isDragging() {
@@ -231,13 +237,22 @@ public final class HudPlacement {
     private void move(Minecraft client, double mouseX, double mouseY) {
         float desiredX = (float) (mouseX - dragX);
         float desiredY = (float) (mouseY - dragY);
-        x = snap(desiredX, availableWidth(), width, screenWidth);
+        boolean editing = client.gui.screen() instanceof HudEditorScreen;
+        var snapX = snap(desiredX, availableWidth(), width, screenWidth, true, editing);
+        x = snapX.value();
+        float lineX = snapX.line();
         if (centerSnap) {
             float center = availableWidth() / 2;
             centered = Math.abs(desiredX - center) <= (centered ? 10 : 6);
-            if (centered) x = center;
+            if (centered) {
+                x = center;
+                lineX = screenWidth / 2;
+            }
         }
-        y = snap(desiredY, availableHeight(), height, screenHeight);
+        var snapY = snap(desiredY, availableHeight(), height, screenHeight, false, editing);
+        y = snapY.value();
+        guideX = editing ? lineX * currentScale(client) : Float.NaN;
+        guideY = editing ? snapY.line() * currentScale(client) : Float.NaN;
         horizontal = availableWidth() == 0 ? 0 : x / availableWidth();
         if (horizontalAnchor) {
             leftAligned = centered() || horizontal < 0.5f;
@@ -251,19 +266,15 @@ public final class HudPlacement {
         anchoredEdge = screenWidth <= 0 ? 0 : (x + (leftAligned ? 0 : width)) / screenWidth;
     }
 
-    private float snap(float value, float maximum, float extent, float screen) {
+    private Snap snap(float value, float maximum, float extent, float screen, boolean horizontalAxis, boolean editing) {
         value = Math.clamp(value, 0, maximum);
-        float reach = EDGE_SNAP / currentScale(Minecraft.getInstance());
-        if (value <= reach) return 0;
-        if (maximum - value <= reach) return maximum;
-        if (gridActive(Minecraft.getInstance())) {
-            float cell = gridCell(screen * size) / size;
-            float near = Math.round(value / cell) * cell;
-            float far = Math.round((value + extent) / cell) * cell - extent;
-            return Math.clamp(Math.abs(near - value) <= Math.abs(far - value) ? near : far, 0, maximum);
-        }
+        float scale = currentScale(Minecraft.getInstance());
+        float reach = EDGE_SNAP / scale;
+        if (value <= reach) return new Snap(0, 0);
+        if (maximum - value <= reach) return new Snap(maximum, screen);
+        if (editing) return align(value, maximum, extent, screen, horizontalAxis, scale);
         if (!snapToEdges) {
-            return value;
+            return new Snap(value, Float.NaN);
         }
         float center = maximum / 2;
         float closest = 0;
@@ -273,7 +284,38 @@ public final class HudPlacement {
         if (Math.abs(value - maximum) < Math.abs(value - closest)) {
             closest = maximum;
         }
-        return Math.abs(value - closest) <= 6 ? closest : value;
+        return new Snap(Math.abs(value - closest) <= 6 ? closest : value, Float.NaN);
+    }
+
+    private Snap align(float value, float maximum, float extent, float screen, boolean horizontalAxis, float scale) {
+        var lines = new ArrayList<Float>();
+        lines.add(screen / 2);
+        for (var module : Paradox.MODULES.modules()) {
+            if (!module.isEnabled() || !(module instanceof HudElement hud)
+                    || hud instanceof PlacedHudElement placed && (placed.placement() == this || !placed.visibleForDragging())) continue;
+            var bounds = hud.editorBounds();
+            if (bounds.width() <= 0 || bounds.height() <= 0) continue;
+            float start = (horizontalAxis ? bounds.x() : bounds.y()) / scale;
+            float length = (horizontalAxis ? bounds.width() : bounds.height()) / scale;
+            lines.add(start);
+            lines.add(start + length / 2);
+            lines.add(start + length);
+        }
+        var best = new Snap(value, Float.NaN);
+        float closest = GUIDE_SNAP / scale;
+        for (float line : lines) {
+            for (int anchor = 0; anchor <= 2; anchor++) {
+                float aligned = line - extent * anchor / 2;
+                float distance = Math.abs(aligned - value);
+                if (aligned < 0 || aligned > maximum || distance >= closest) continue;
+                closest = distance;
+                best = new Snap(aligned, line);
+            }
+        }
+        return best;
+    }
+
+    private record Snap(float value, float line) {
     }
 
     private float availableWidth() { return Math.max(0, screenWidth - width); }

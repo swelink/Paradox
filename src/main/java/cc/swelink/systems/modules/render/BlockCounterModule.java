@@ -5,7 +5,6 @@ import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
-import cc.swelink.renderer.PixelSnap;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
@@ -31,12 +30,12 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
     private static final float RADIUS = UiTokens.RADIUS_HUD;
     private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private static final float ITEM_SIZE = 16;
-    private static final int ITEM_TEXELS = 16;
     private static final float ITEM_INSET = (HEIGHT - ITEM_SIZE) / 2;
     private static final float TEXT_GAP = 6;
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0.5f, 0.65f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
+    private final SpringAnimation widthMotion = new SpringAnimation();
     private final DigitAnimation digits = new DigitAnimation(FONT_SIZE);
     private final FrameClock clock = new FrameClock();
     private ItemStack block = ItemStack.EMPTY;
@@ -48,23 +47,18 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
     }
 
     @Override
-    protected void onEnable() {
-        reset();
-    }
-
-    @Override
     protected void onDisable() {
-        reset();
+        stopDragging();
     }
 
     @Override
     public void render(Minecraft client, GuiGraphicsExtractor graphics) {
-        if (!isEnabled() || client.player == null || client.level == null || client.gui.hud.isHidden()) {
+        if (!isEnabled() && visibility.value() == 0 || client.player == null || client.level == null || client.gui.hud.isHidden()) {
             reset();
             return;
         }
         float delta = clock.nextDelta();
-        boolean showing = Paradox.MODULES.get(ScaffoldModule.class).isEnabled() || HudPlacement.canDrag(client);
+        boolean showing = isEnabled() && (Paradox.MODULES.get(ScaffoldModule.class).isEnabled() || HudPlacement.canDrag(client));
         float reveal = Math.clamp(visibility.update(showing ? 1 : 0, HudPopAnimation.speed(animation), 0.85f, delta), 0, 1);
         if (!showing && reveal <= 0.001f) {
             reset();
@@ -108,27 +102,28 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
         try (var renderer = new Renderer2D(graphics, TextRenderer.Font.MEDIUM)) {
             digits.update(renderer, Integer.toString(count), delta);
             float textX = ITEM_INSET + ITEM_SIZE + TEXT_GAP;
-            float width = textX + digits.width() + PADDING;
+            float targetWidth = textX + digits.width() + PADDING;
+            if (widthMotion.value() == 0) widthMotion.reset(targetWidth);
+            float width = widthMotion.update(targetWidth, 26, 1, delta);
             placement.updateAnchored(client, width, HEIGHT, HEIGHT);
             float x = placement.x();
             float y = placement.y();
             HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, HEIGHT, placement.touchedEdges());
             renderer.blur.frostedGlass(renderer, Glass.HUD, x, y, width, HEIGHT, RADIUS, ThemeColors.hudPanel());
             digits.draw(renderer, x + textX, renderer.text.topInBox(y, HEIGHT, FONT_SIZE), (glyphX, glyphY) -> ThemeColors.text());
-            drawBlock(client, graphics, x + ITEM_INSET, y + ITEM_INSET);
+            drawBlock(client, renderer, x + ITEM_INSET, y + ITEM_INSET);
         }
     }
 
-    private void drawBlock(Minecraft client, GuiGraphicsExtractor graphics, float x, float y) {
+    private void drawBlock(Minecraft client, Renderer2D renderer, float x, float y) {
         if (block.isEmpty()) return;
-        graphics.nextStratum();
-        PixelSnap.push(graphics, x, y, ITEM_SIZE, ITEM_TEXELS);
-        graphics.item(client.player, block, 0, 0, 0);
-        graphics.pose().popMatrix();
+        renderer.graphics().nextStratum();
+        renderer.item(client.player, block, x, y, ITEM_SIZE, 0);
     }
 
     private void reset() {
         visibility.reset(0);
+        widthMotion.reset(0);
         digits.reset();
         block = ItemStack.EMPTY;
         placement.clearSize();

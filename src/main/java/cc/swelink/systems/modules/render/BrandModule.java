@@ -123,20 +123,19 @@ public final class BrandModule extends Module implements PlacedHudElement {
         String name = client.player.getGameProfile().name();
         fpsDigits.update(renderer, fpsText, delta);
         pingDigits.update(renderer, latency.label(client), delta);
-        float separator = HudSegments.separatorWidth(renderer);
         float width = HudSegments.textWidth(ParadoxLogo.width(LOGO_HEIGHT))
-                + separator + HudSegments.width(renderer.text.measure(name, FONT_SIZE).width());
-        if (fps.get()) width += separator + HudSegments.width(fpsDigits.width());
-        if (ping.get()) width += separator + HudSegments.textWidth(pingDigits.width());
+                - HudSegments.OVERLAP + HudSegments.width(renderer.text.measure(name, FONT_SIZE).width());
+        if (fps.get()) width += HudSegments.width(fpsDigits.width()) - HudSegments.OVERLAP;
+        if (ping.get()) width += HudSegments.textWidth(pingDigits.width()) - HudSegments.OVERLAP;
         placement.updateAnchored(client, width, HEIGHT, HEIGHT);
         float x = placement.x();
         float y = placement.y();
         enablePop.apply(renderer, x, y, width, HEIGHT, placement.touchedEdges());
         HudSegments.background(renderer, x, y, width, placement.touchedEdges());
         float cursor = drawLogo(renderer, x, y);
-        if (fps.get()) cursor = drawFps(renderer, HudSegments.separator(renderer, cursor, y), y);
-        if (ping.get()) cursor = drawPing(renderer, HudSegments.separator(renderer, cursor, y), y);
-        drawName(renderer, name, HudSegments.separator(renderer, cursor, y), y);
+        if (fps.get()) cursor = drawFps(renderer, cursor - HudSegments.OVERLAP, y);
+        if (ping.get()) cursor = drawPing(renderer, cursor - HudSegments.OVERLAP, y);
+        drawName(renderer, name, cursor - HudSegments.OVERLAP, y);
     }
 
     private float drawLogo(Renderer2D renderer, float x, float y) {

@@ -81,13 +81,14 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         if (!chat || !isEnabled()) stopDragging();
         float delta = clock.nextDelta();
 
+        boolean opening = visibility.value() == 0;
         var active = new HashSet<String>();
         float tickRate = client.level.tickRateManager().tickrate();
         for (var effect : client.player.getActiveEffects()) {
             if (!isEnabled()) break;
             String id = effect.getEffect().getRegisteredName();
             active.add(id);
-            var animation = effectAnimations.computeIfAbsent(id, ignored -> new EffectAnimation());
+            var animation = effectAnimations.computeIfAbsent(id, ignored -> new EffectAnimation(opening));
             animation.row = new EffectRow(effect, effectName(effect),
                     MobEffectUtil.formatDuration(effect, 1, tickRate).getString());
         }
@@ -126,6 +127,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
             float timerColumnWidth = digitWidth * 6 + renderer.text.measure(":", FONT_SIZE).width() * 2;
             float targetWidth = PADDING * 2 + HEADER_ICON + ICON_GAP + title.measure("Effects", TITLE_SIZE).width();
             for (var animation : rows) {
+                if (showing && !animation.active) continue;
                 targetWidth = Math.max(targetWidth, PADDING * 2 + ICON_SIZE + ICON_GAP
                         + renderer.text.measure(animation.row.name(), FONT_SIZE).width() + TIMER_GAP + timerColumnWidth);
             }
@@ -154,13 +156,10 @@ public final class EffectsModule extends Module implements PlacedHudElement {
                 for (var animation : rows) {
                     var row = animation.row;
                     float rowHeight = ROW_HEIGHT * animation.space();
-                    float opacity = animation.opacity();
-                    float contentY = rowY + (1 - opacity) * 3;
-                    try (var rowOpacity = renderer.pushOpacity(opacity);
-                         var rowClip = renderer.clips.push(x, rowY, width, rowHeight)) {
+                    try (var rowClip = renderer.clips.push(x, rowY, width, rowHeight)) {
                         float iconX = x + PADDING;
-                        float iconY = contentY + (ROW_HEIGHT - ICON_SIZE) / 2;
-                        if (reveal >= 0.999f && opacity >= 0.999f) {
+                        float iconY = rowY + (ROW_HEIGHT - ICON_SIZE) / 2;
+                        if (reveal >= 0.999f && animation.space() >= 0.999f) {
                             PixelSnap.push(graphics, iconX, iconY, ICON_SIZE);
                         } else {
                             pose.pushMatrix();
@@ -177,18 +176,19 @@ public final class EffectsModule extends Module implements PlacedHudElement {
                         float nameWidth = width - PADDING * 2 - ICON_SIZE - ICON_GAP - TIMER_GAP - timerColumnWidth;
                         float targetNameSize = FONT_SIZE * Math.min(1, Math.max(1, nameWidth)
                                 / Math.max(1, renderer.text.measure(row.name(), FONT_SIZE).width()));
-                        float nameSize = animation.textSize.update(targetNameSize, 20, 1, delta);
+                        float nameSize = animation.active ? animation.textSize.update(targetNameSize, 26, 1, delta)
+                                : animation.textSize.value();
                         float nameTextWidth = renderer.text.measure(row.name(), nameSize).width();
                         float nameX = x + PADDING + ICON_SIZE + ICON_GAP;
                         try (var nameClip = renderer.clips.push(nameX, rowY, Math.max(1, nameWidth), rowHeight)) {
                             renderer.text.centeredInBox(row.name(), nameX,
-                                    contentY, nameTextWidth, ROW_HEIGHT, nameSize, ThemeColors.text());
+                                    rowY, nameTextWidth, ROW_HEIGHT, nameSize, ThemeColors.text());
                         }
                         float timerRight = x + width - PADDING;
                         try (var timerClip = renderer.clips.push(timerRight - timerColumnWidth, rowY, timerColumnWidth, rowHeight)) {
                             animation.timer.update(renderer, row.timer(), delta);
                             animation.timer.drawRight(renderer, timerRight,
-                                    renderer.text.topInBox(contentY, ROW_HEIGHT, FONT_SIZE), (glyphX, glyphY) -> MUTED_TEXT);
+                                    renderer.text.topInBox(rowY, ROW_HEIGHT, FONT_SIZE), (glyphX, glyphY) -> MUTED_TEXT);
                         }
                     }
                     rowY += rowHeight;
@@ -224,14 +224,6 @@ public final class EffectsModule extends Module implements PlacedHudElement {
     }
 
     @Override
-    protected void onEnable() {
-        visibility.reset(0);
-        widthMotion.reset(0);
-        clock.reset();
-        effectAnimations.clear();
-    }
-
-    @Override
     protected void onDisable() {
         stopDragging();
     }
@@ -244,17 +236,19 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         private final SpringAnimation size = new SpringAnimation();
         private final DigitAnimation timer = new DigitAnimation(FONT_SIZE);
         private EffectRow row;
+        private boolean active = true;
+
+        private EffectAnimation(boolean expanded) {
+            if (expanded) size.reset(1);
+        }
 
         private void update(boolean active, float delta) {
+            this.active = active;
             size.update(active ? 1 : 0, 26, 1, delta);
         }
 
         private float space() {
             return Math.clamp(size.value(), 0, 1);
-        }
-
-        private float opacity() {
-            return FrameClock.smoothStep(Math.clamp((space() - 0.2f) / 0.8f, 0, 1));
         }
     }
 }

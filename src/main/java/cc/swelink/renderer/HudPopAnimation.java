@@ -56,10 +56,12 @@ public final class HudPopAnimation {
     }
 
     public void reset() {
-        motion.reset(0);
-        clock.reset();
+        if (!exiting()) {
+            motion.reset(0);
+            clock.reset();
+            value = 0;
+        }
         open = true;
-        value = 0;
     }
 
     public void close() {

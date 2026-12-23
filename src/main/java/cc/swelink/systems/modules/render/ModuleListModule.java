@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -129,7 +130,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                 float rowWidth = textWidth + PADDING * 2 + barWidth();
                 width = Math.max(width, rowWidth);
                 var spacing = item.getValue();
-                float spaceTarget = spacing.leaving ? 0 : 1;
+                float spaceTarget = spacing.leaving && spacing.visibility.value() == 0 ? 0 : 1;
                 if (dragging) spacing.space.reset(spaceTarget);
                 else linear(spacing.space, spaceTarget, 1 / SLIDE_TIME, delta);
                 height += ROW_HEIGHT * spacing.space();
@@ -137,9 +138,19 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             }
             height = Math.max(BOX_HEIGHT, height - GAP);
             Comparator<Row> order = Comparator.comparingDouble(Row::width).reversed().thenComparing(Row::name);
-            rows.sort(placement.lowerHalf() ? order.reversed() : order);
+            rows.sort(order);
+            for (int i = 1; i < rows.size(); i++) {
+                var row = rows.get(i);
+                float wider = rows.get(i - 1).width();
+                if (wider - row.width() < BORDER_WIDTH) {
+                    rows.set(i, new Row(row.name(), row.suffix(), row.nameWidth(), row.suffixWidth(), wider, row.entry()));
+                }
+            }
+            if (placement.lowerHalf()) Collections.reverse(rows);
             placement.updateAnchored(client, width, height, BOX_HEIGHT);
             pop.apply(renderer, placement.x(), placement.y(), width, height, placement.touchedEdges());
+            float pixel = 1f / Math.max(Math.abs(pose.m11()) * client.getWindow().getGuiScale(), 0.0001f);
+            float seam = pop.value() < 0.999f ? pixel : 0;
             left = placement.alignLeft();
             float originX = placement.x();
             float originY = placement.y();
@@ -152,18 +163,17 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                 float amount = row.entry().visibility.value();
                 float restingX = left ? originX : originX + width - row.width();
                 float slide = (1 - amount) * row.width();
-                float x = restingX + (left ? -slide : slide);
                 var entry = row.entry();
                 float targetY = originY + offset;
                 entry.y.reset(targetY);
                 entry.placed = true;
                 boolean occupies = entry.occupies();
                 float rowY = entry.y.value();
-                float top = rowY;
-                float bottom = rowY + BOX_HEIGHT;
-                float restingLeft = restingX;
-                float restingRight = restingX + row.width();
-                float rowLeft = x;
+                float top = snap(rowY, pixel);
+                float bottom = snap(rowY + BOX_HEIGHT, pixel);
+                float restingLeft = snap(restingX, pixel);
+                float restingRight = snap(restingX + row.width(), pixel);
+                float rowLeft = snap(restingLeft + (left ? -slide : slide), pixel);
                 float rowRight = rowLeft + restingRight - restingLeft;
                 var visible = new VisibleRow(row, rowLeft, top, rowRight, bottom, restingLeft, restingRight, Math.clamp(amount, 0, 1));
                 if (occupies) visibleRows.add(visible);
@@ -215,11 +225,19 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             int primary = colors.primary();
             int secondary = colors.secondary();
             float phase = ThemeColors.wavePhase();
-            float seam = 1f / Math.max(Math.abs(pose.m11()) * client.getWindow().getGuiScale(), 0.0001f);
             var drawOrder = new ArrayList<Integer>(total);
             for (int i = count; i < total; i++) drawOrder.add(i);
             for (int i = 0; i < count; i++) if (visibleRows.get(i).amount() < 0.999f) drawOrder.add(i);
             for (int i = 0; i < count; i++) if (visibleRows.get(i).amount() >= 0.999f) drawOrder.add(i);
+            if (background.get()) {
+                var shadows = new ArrayList<SdfPipeline.ShadowBox>(total);
+                for (var visible : visibleRows) {
+                    shadows.add(new SdfPipeline.ShadowBox(visible.shownLeft(), visible.top(), visible.shownRight() - visible.shownLeft(),
+                            visible.bottom() - visible.top(), visible.amount()));
+                }
+                BlurRenderer.group(renderer);
+                renderer.sdf.shadows(shadows);
+            }
             for (int i : drawOrder) {
                 var visible = visibleRows.get(i);
                 float overlap = i > 0 && i < count ? overlap(visibleRows.get(i - 1), visible, seam) : 0;
@@ -236,8 +254,8 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                 try (var clip = visible.amount() < 1 ? renderer.clips.push(clipLeft, visible.top() - radius,
                         clipRight - clipLeft, BOX_HEIGHT + radius * 2) : null;
                      var fade = renderer.pushOpacity(FrameClock.smoothStep(Math.clamp(visible.amount() * 1.6f, 0, 1)))) {
-                    if (accentBar.get()) {
-                        float barX = left ? visible.left() : visible.left() + row.width() - BAR_WIDTH;
+                    if (accentBar.get() && !border.get()) {
+                        float barX = left ? visible.left() : visible.right() - BAR_WIDTH;
                         waveLine(renderer, barX, visible.top() - overlap, BAR_WIDTH, visible.bottom(), originY, primary, secondary, phase);
                     }
                     float textY = visible.top() + textOffsetY;
@@ -249,7 +267,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                     renderer.text.draw(row.suffix(), suffixX, textY, FONT_SIZE, 0xFFB8B7BE);
                 }
             }
-            if (border.get()) drawBorder(renderer, visibleRows.subList(0, count), originY, primary, secondary, phase);
+            if (border.get()) drawBorder(renderer, visibleRows, pixel, originY, primary, secondary, phase);
         } finally {
             pose.popMatrix();
         }
@@ -259,51 +277,62 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
         return accentBar.get() ? BAR_WIDTH : 0;
     }
 
-    private static void drawBorder(Renderer2D renderer, List<VisibleRow> rows, float originY,
+    private static void drawBorder(Renderer2D renderer, List<VisibleRow> rows, float pixel, float originY,
                                    int primary, int secondary, float phase) {
-        var present = new ArrayList<VisibleRow>();
-        for (var row : rows) if (row.present()) present.add(row);
-        present.sort(Comparator.comparingDouble(VisibleRow::top));
-        for (int i = 0; i < present.size(); i++) {
-            var row = present.get(i);
-            float rowLeft = row.shownLeft();
-            float rowRight = row.shownRight();
-            waveLine(renderer, rowLeft, row.top(), BORDER_WIDTH, row.bottom(), originY, primary, secondary, phase);
-            waveLine(renderer, rowRight - BORDER_WIDTH, row.top(), BORDER_WIDTH, row.bottom(), originY, primary, secondary, phase);
-            var above = i > 0 ? present.get(i - 1) : null;
-            var below = i + 1 < present.size() ? present.get(i + 1) : null;
-            edge(renderer, row, above, row.top(), originY, primary, secondary, phase);
-            edge(renderer, row, below, row.bottom() - BORDER_WIDTH, originY, primary, secondary, phase);
+        float line = Math.max(1, Math.round(BORDER_WIDTH / pixel)) * pixel;
+        var boxes = new ArrayList<BorderBox>();
+        for (var row : rows) {
+            if (row.present()) {
+                boxes.add(new BorderBox(row.shownLeft(), row.top(), row.shownRight(), row.bottom(), row.amount()));
+            }
+        }
+        boxes.sort(Comparator.comparingDouble(BorderBox::top));
+        for (int i = 1; i < boxes.size(); i++) {
+            var box = boxes.get(i);
+            float joined = boxes.get(i - 1).bottom();
+            if (Math.abs(box.top() - joined) < MAX_BRIDGE) {
+                boxes.set(i, new BorderBox(box.left(), joined, box.right(), box.bottom(), box.amount()));
+            }
+        }
+        for (int i = 0; i < boxes.size(); i++) {
+            var box = boxes.get(i);
+            var above = i > 0 && boxes.get(i - 1).bottom() == box.top() ? boxes.get(i - 1) : null;
+            var below = i + 1 < boxes.size() && boxes.get(i + 1).top() == box.bottom() ? boxes.get(i + 1) : null;
+            try (var fade = renderer.pushOpacity(FrameClock.smoothStep(Math.clamp(box.amount() * 1.6f, 0, 1)))) {
+                waveLine(renderer, box.left(), box.top(), line, box.bottom(), originY, primary, secondary, phase);
+                waveLine(renderer, box.right() - line, box.top(), line, box.bottom(), originY, primary, secondary, phase);
+                edge(renderer, box, above, box.top(), line, originY, primary, secondary, phase);
+                edge(renderer, box, below, box.bottom() - line, line, originY, primary, secondary, phase);
+            }
         }
     }
 
-    private static void edge(Renderer2D renderer, VisibleRow row, VisibleRow neighbor, float y, float originY,
+    private static void edge(Renderer2D renderer, BorderBox box, BorderBox neighbor, float y, float line, float originY,
                              int primary, int secondary, float phase) {
-        float rowLeft = row.shownLeft();
-        float rowRight = row.shownRight();
-        int color = ThemeColors.wave(primary, secondary, y + BORDER_WIDTH / 2 - originY, phase);
-        boolean touching = neighbor != null && Math.abs(neighbor.top() - row.bottom()) < 0.5f
-                || neighbor != null && Math.abs(row.top() - neighbor.bottom()) < 0.5f;
-        if (!touching) {
-            renderer.fill(rowLeft, y, rowRight - rowLeft, BORDER_WIDTH, color);
+        int color = ThemeColors.wave(primary, secondary, y + line / 2 - originY, phase);
+        if (neighbor == null) {
+            renderer.fill(box.left(), y, box.right() - box.left(), line, color);
             return;
         }
-        float otherLeft = neighbor.shownLeft();
-        float otherRight = neighbor.shownRight();
-        if (otherLeft > rowLeft) {
-            float end = Math.min(otherLeft + BORDER_WIDTH, rowRight);
-            renderer.fill(rowLeft, y, end - rowLeft, BORDER_WIDTH, color);
+        if (neighbor.left() > box.left()) {
+            float end = Math.min(neighbor.left() + line, box.right());
+            renderer.fill(box.left(), y, end - box.left(), line, color);
         }
-        if (otherRight < rowRight) {
-            float start = Math.max(otherRight - BORDER_WIDTH, rowLeft);
-            renderer.fill(start, y, rowRight - start, BORDER_WIDTH, color);
+        if (neighbor.right() < box.right()) {
+            float start = Math.max(neighbor.right() - line, box.left());
+            renderer.fill(start, y, box.right() - start, line, color);
         }
+    }
+
+    private static float snap(float value, float pixel) {
+        return Math.round(value / pixel) * pixel;
     }
 
     private static void waveLine(Renderer2D renderer, float x, float top, float width, float bottom, float originY,
                                  int primary, int secondary, float phase) {
-        for (float y = top; y < bottom; y += BAR_SLICE) {
-            float sliceBottom = Math.min(y + BAR_SLICE, bottom);
+        float sliceBottom;
+        for (float y = top; y < bottom; y = sliceBottom) {
+            sliceBottom = bottom - y < BAR_SLICE * 1.5f ? bottom : y + BAR_SLICE;
             int topColor = ThemeColors.wave(primary, secondary, y - originY, phase);
             int bottomColor = ThemeColors.wave(primary, secondary, sliceBottom - originY, phase);
             renderer.gradient(x, y, width, sliceBottom - y, topColor, bottomColor, bottomColor, topColor);
@@ -403,6 +432,9 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     }
 
     private record Row(String name, String suffix, float nameWidth, float suffixWidth, float width, Entry entry) {
+    }
+
+    private record BorderBox(float left, float top, float right, float bottom, float amount) {
     }
 
     private record VisibleRow(Row row, float left, float top, float right, float bottom,

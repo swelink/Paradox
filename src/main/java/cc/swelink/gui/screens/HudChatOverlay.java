@@ -1,5 +1,6 @@
 package cc.swelink.gui.screens;
 
+import cc.swelink.renderer.GuiViewport;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.systems.hud.HudElement;
 import cc.swelink.systems.hud.HudOrder;
@@ -42,6 +43,7 @@ public final class HudChatOverlay extends Screen {
         graphics.pose().scale(scale);
         try (var renderer = new Renderer2D(graphics)) {
             HudElement selected = dragging != null ? dragging : topAt(mouseX, mouseY);
+            if (dragging instanceof PlacedHudElement placed) guides(renderer, placed.placement(), scale);
             if (selected != null) outline(renderer, selected, scale);
         } finally {
             graphics.pose().popMatrix();
@@ -69,6 +71,18 @@ public final class HudChatOverlay extends Screen {
 
     private static boolean contains(HudElement hud, double x, double y) {
         return hud.editorBounds().contains(x, y);
+    }
+
+    private void guides(Renderer2D renderer, HudPlacement placement, float scale) {
+        var viewport = GuiViewport.atScale(minecraft, scale);
+        float line = 1 / Math.max(minecraft.getWindow().getGuiScale() * scale, 0.0001f);
+        int color = accent.getAsInt();
+        if (Float.isFinite(placement.guideX())) {
+            renderer.fill(Math.min(placement.guideX() / scale, viewport.width() - line), 0, line, viewport.height(), color);
+        }
+        if (Float.isFinite(placement.guideY())) {
+            renderer.fill(0, Math.min(placement.guideY() / scale, viewport.height() - line), viewport.width(), line, color);
+        }
     }
 
     private void outline(Renderer2D renderer, HudElement hud, float scale) {

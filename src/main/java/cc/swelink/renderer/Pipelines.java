@@ -18,7 +18,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
 
-final class Pipelines {
+public final class Pipelines {
     static final GuiPipeline GUI_FADE_MARKER = marker("gui_fade_marker");
     static final GuiPipeline GUI_BLUR_MARKER = marker("gui_blur_marker");
     static final GuiPipeline GUI_FADE_OVERLAY = gui("gui_fade_overlay",
@@ -46,6 +46,8 @@ final class Pipelines {
             DefaultVertexFormat.POSITION_TEX_COLOR, GuiPipeline.TEXTURED);
     static final GuiPipeline ICON = gui("icon", Identifier.withDefaultNamespace("core/position_tex_color"),
             Paradox.id("core/icon"), DefaultVertexFormat.POSITION_TEX_COLOR, GuiPipeline.TEXTURED);
+    public static final GuiPipeline ITEM = gui("item", Identifier.withDefaultNamespace("core/position_tex_color"),
+            Paradox.id("core/item"), DefaultVertexFormat.POSITION_TEX_COLOR, GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA);
     static final GuiPipeline ROUNDED_BLUR = gui("rounded_blur", Paradox.id("core/rounded_blur"),
             Paradox.id("core/rounded_blur"), SDF_FORMAT, GuiPipeline.TEXTURED);
     static final GuiPipeline FROSTED_GLASS = gui("frosted_glass", Paradox.id("core/rounded_blur"),

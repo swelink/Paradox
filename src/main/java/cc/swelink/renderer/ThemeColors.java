@@ -16,6 +16,10 @@ public final class ThemeColors {
         return Paradox.MODULES.get(ClickGuiModule.class).secondary();
     }
 
+    public static boolean shadows() {
+        return Paradox.MODULES.get(ClickGuiModule.class).shadows();
+    }
+
     public static int hudPanel() {
         return theme().hudPanel;
     }

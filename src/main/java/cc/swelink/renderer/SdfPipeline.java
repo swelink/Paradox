@@ -7,6 +7,8 @@ import net.minecraft.client.gui.render.TextureSetup;
 
 import org.joml.Matrix3x2fc;
 
+import java.util.List;
+
 public final class SdfPipeline {
     private static final int FILL = 0;
     private static final int BORDER = 1;
@@ -17,6 +19,10 @@ public final class SdfPipeline {
     private static final int FIXED_POINT_SCALE = 16;
     private static final float ROUNDNESS = 0.95f;
     private static final float MIN_CORNER = 5;
+    private static final float SHADOW_SIGMA = 7;
+    private static final float SHADOW_REACH = SHADOW_SIGMA * 3.2f;
+    private static final int SHADOW_ALPHA = 215;
+    private static final int SHADOW_HOLLOW = FIXED_POINT_SCALE;
 
     private final Renderer2D renderer;
 
@@ -211,11 +217,59 @@ public final class SdfPipeline {
         }
     }
 
-    public void clippedBackdropShadow(float x, float y, float width, float height, float radius, float sigma, int color,
-                                      float left, float top, float right, float bottom) {
-        if (sigma > 0) {
-            shape(x, y, width, height, corner(radius, width, height), 0, sigma, color, BACKDROP_SHADOW, left, top, right, bottom);
+    public void shadow(float x, float y, float width, float height, float radius) {
+        if (!ThemeColors.shadows() || !Renderer2D.drawable(x, y, width, height)) return;
+        float left = x - SHADOW_REACH;
+        float top = y - SHADOW_REACH;
+        float right = x + width + SHADOW_REACH;
+        float bottom = y + height + SHADOW_REACH;
+        float rounded = corner(radius, width, height);
+        int encodedRadius = fixed(rounded);
+        float inset = Math.min(rounded * 0.3f + 1, Math.min(width, height) / 2);
+        float innerLeft = x + inset;
+        float innerTop = y + inset;
+        float innerRight = x + width - inset;
+        float innerBottom = y + height - inset;
+        var box = new ShadowBox(x, y, width, height, 1);
+        renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), left, top, right - left, bottom - top, (vertices, pose) -> {
+            shadowQuad(vertices, pose, box, left, top, right, innerTop, encodedRadius, SHADOW_HOLLOW);
+            shadowQuad(vertices, pose, box, left, innerBottom, right, bottom, encodedRadius, SHADOW_HOLLOW);
+            shadowQuad(vertices, pose, box, left, innerTop, innerLeft, innerBottom, encodedRadius, SHADOW_HOLLOW);
+            shadowQuad(vertices, pose, box, innerRight, innerTop, right, innerBottom, encodedRadius, SHADOW_HOLLOW);
+        });
+    }
+
+    public void shadows(List<ShadowBox> boxes) {
+        if (!ThemeColors.shadows() || boxes.isEmpty()) return;
+        float left = Float.MAX_VALUE;
+        float top = Float.MAX_VALUE;
+        float right = -Float.MAX_VALUE;
+        float bottom = -Float.MAX_VALUE;
+        for (var box : boxes) {
+            left = Math.min(left, box.x - SHADOW_REACH);
+            top = Math.min(top, box.y - SHADOW_REACH);
+            right = Math.max(right, box.x + box.width + SHADOW_REACH);
+            bottom = Math.max(bottom, box.y + box.height + SHADOW_REACH);
         }
+        renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), left, top, right - left, bottom - top, (vertices, pose) -> {
+            for (var box : boxes) {
+                shadowQuad(vertices, pose, box, box.x - SHADOW_REACH, box.y - SHADOW_REACH,
+                        box.x + box.width + SHADOW_REACH, box.y + box.height + SHADOW_REACH, 0, 0);
+            }
+        });
+    }
+
+    private static void shadowQuad(VertexConsumer vertices, Matrix3x2fc pose, ShadowBox box, float left, float top,
+                                   float right, float bottom, int radius, int hollow) {
+        int color = Math.round(SHADOW_ALPHA * box.opacity) << 24;
+        int sigma = fixed(SHADOW_SIGMA);
+        vertex(vertices, pose, left, top, left - box.x, top - box.y, box.width, box.height, radius, hollow, sigma, BACKDROP_SHADOW, color);
+        vertex(vertices, pose, left, bottom, left - box.x, bottom - box.y, box.width, box.height, radius, hollow, sigma, BACKDROP_SHADOW, color);
+        vertex(vertices, pose, right, bottom, right - box.x, bottom - box.y, box.width, box.height, radius, hollow, sigma, BACKDROP_SHADOW, color);
+        vertex(vertices, pose, right, top, right - box.x, top - box.y, box.width, box.height, radius, hollow, sigma, BACKDROP_SHADOW, color);
+    }
+
+    public record ShadowBox(float x, float y, float width, float height, float opacity) {
     }
 
     private void shape(float x, float y, float width, float height, float radius, float border, float sigma, int color, int shapeType) {
@@ -235,7 +289,7 @@ public final class SdfPipeline {
         int encodedRadius = fixed(Math.min(radius, maxRadius));
         int encodedBorder = fixed(Math.min(border, maxRadius));
         int encodedSigma = fixed(sigma);
-        float padding = shapeType == BACKDROP_SHADOW ? sigma * 4.5f + 2 : 1;
+        float padding = 1;
         float x1 = Math.max(x - padding, left);
         float y1 = Math.max(y - padding, top);
         float x2 = Math.min(x + width + padding, right);

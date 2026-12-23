@@ -68,11 +68,12 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
         boolean chat = HudPlacement.canDrag(client);
         if (!chat || !isEnabled()) stopDragging();
         float delta = clock.nextDelta();
+        boolean opening = visibility.value() == 0;
         var bound = new HashSet<Module>();
         for (var module : Paradox.MODULES.modules()) {
             if (!isEnabled() || module instanceof ClickGuiModule || module.bind().get() == -1) continue;
             bound.add(module);
-            var animation = animations.computeIfAbsent(module, ignored -> new BindAnimation());
+            var animation = animations.computeIfAbsent(module, ignored -> new BindAnimation(opening, module.isEnabled()));
             animation.bind = module.bind().displayValue().toUpperCase(Locale.ROOT);
         }
         boolean showing = isEnabled() && (chat || !bound.isEmpty());
@@ -80,7 +81,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             if (!showing) continue;
             var animation = entry.getValue();
             animation.size.update(bound.contains(entry.getKey()) ? 1 : 0, 26, 1, delta);
-            animation.enabled.update(entry.getKey().isEnabled() ? 1 : 0, 20, 1, delta);
+            animation.enabled.update(entry.getKey().isEnabled() ? 1 : 0, 26, 1, delta);
         }
         animations.entrySet().removeIf(entry -> !bound.contains(entry.getKey()) && entry.getValue().size.value() == 0);
         float reveal = Math.clamp(visibility.update(showing ? 1 : 0, HudPopAnimation.speed(animation), 0.85f, delta), 0, 1);
@@ -107,6 +108,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             float targetWidth = PADDING * 2 + ICON_SIZE + ICON_GAP + title.measure("Keybinds", TITLE_SIZE).width();
             for (var row : rows) {
                 var animation = row.getValue();
+                if (showing && !bound.contains(row.getKey())) continue;
                 float bindWidth = Math.min(MAX_BIND_WIDTH, renderer.text.measure(animation.bind, FONT_SIZE).width());
                 targetWidth = Math.max(targetWidth, PADDING * 2 + renderer.text.measure(row.getKey().name(), FONT_SIZE).width()
                         + BIND_GAP + bindWidth);
@@ -129,27 +131,24 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
                 for (var entry : rows) {
                     var module = entry.getKey();
                     var animation = entry.getValue();
-                    float amount = animation.size.value();
-                    float rowHeight = ROW_HEIGHT * amount;
-                    float opacity = FrameClock.smoothStep(Math.clamp((amount - 0.2f) / 0.8f, 0, 1));
-                    float contentY = rowY + (1 - opacity) * 3;
-                    try (var rowOpacity = renderer.pushOpacity(opacity);
-                         var clip = renderer.clips.push(x, rowY, width, rowHeight)) {
+                    float rowHeight = ROW_HEIGHT * animation.size.value();
+                    try (var clip = renderer.clips.push(x, rowY, width, rowHeight)) {
                         float bindSize = FONT_SIZE * Math.min(1,
                                 MAX_BIND_WIDTH / Math.max(1, renderer.text.measure(animation.bind, FONT_SIZE).width()));
                         float bindWidth = renderer.text.measure(animation.bind, bindSize).width();
                         float nameWidth = width - PADDING * 2 - BIND_GAP - bindWidth;
                         float targetSize = FONT_SIZE * Math.min(1,
                                 nameWidth / Math.max(1, renderer.text.measure(module.name(), FONT_SIZE).width()));
-                        float nameSize = animation.textSize.update(targetSize, 20, 1, delta);
+                        float nameSize = bound.contains(module) ? animation.textSize.update(targetSize, 26, 1, delta)
+                                : animation.textSize.value();
                         float nameX = x + PADDING;
                         try (var nameClip = renderer.clips.push(nameX, rowY, nameWidth, rowHeight)) {
-                            renderer.text.centeredColoredInBox(module.name(), nameX, contentY,
+                            renderer.text.centeredColoredInBox(module.name(), nameX, rowY,
                                     renderer.text.measure(module.name(), nameSize).width(), ROW_HEIGHT, nameSize,
                                     AccentWave.text(ThemeColors.text(), animation.enabled.value()));
                         }
                         renderer.text.centeredInBox(animation.bind, x + width - PADDING - bindWidth,
-                                contentY, bindWidth, ROW_HEIGHT, bindSize, 0xFFB8B7BE);
+                                rowY, bindWidth, ROW_HEIGHT, bindSize, 0xFFB8B7BE);
                     }
                     rowY += rowHeight;
                 }
@@ -175,14 +174,6 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
     }
 
     @Override
-    protected void onEnable() {
-        visibility.reset(0);
-        clock.reset();
-        animations.clear();
-        widthMotion.reset(0);
-    }
-
-    @Override
     protected void onDisable() {
         stopDragging();
     }
@@ -192,5 +183,10 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
         private final SpringAnimation enabled = new SpringAnimation();
         private final SpringAnimation textSize = new SpringAnimation(FONT_SIZE);
         private String bind = "";
+
+        private BindAnimation(boolean expanded, boolean active) {
+            if (expanded) size.reset(1);
+            enabled.reset(active ? 1 : 0);
+        }
     }
 }

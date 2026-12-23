@@ -2,7 +2,6 @@ package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
 import cc.swelink.events.OverlayRenderEvent;
-import cc.swelink.gui.screens.HudEditorScreen;
 import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.scripting.Script;
 import cc.swelink.systems.hud.HudElement;
@@ -28,17 +27,6 @@ public abstract class GuiModuleListMixin {
     @Shadow
     @Final
     private GuiRenderState guiRenderState;
-
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
-    private void paradox$hudEditorGrid(CallbackInfo ci) {
-        if (!(minecraft.gui.screen() instanceof HudEditorScreen)) return;
-        var window = minecraft.getWindow();
-        var graphics = new GuiGraphicsExtractor(minecraft, guiRenderState,
-                (int) minecraft.mouseHandler.getScaledXPos(window), (int) minecraft.mouseHandler.getScaledYPos(window));
-        HudEditorScreen.drawGrid(minecraft, graphics);
-        graphics.nextStratum();
-    }
 
     @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",

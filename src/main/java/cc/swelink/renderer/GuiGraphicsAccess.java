@@ -14,4 +14,6 @@ public interface GuiGraphicsAccess {
     ScreenRectangle paradox$scissorArea();
 
     void paradox$pushScissor(ScreenRectangle rectangle);
+
+    void paradox$itemOpacity(float opacity);
 }

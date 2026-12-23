@@ -12,7 +12,6 @@ import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
-import cc.swelink.renderer.PixelSnap;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -30,7 +29,6 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final int ROWS = 3;
     private static final float SLOT = 20;
     private static final float ITEM_SIZE = 16;
-    private static final int ITEM_TEXELS = 16;
     private static final float SLOT_GAP = 2;
     private static final float PADDING = UiTokens.PANEL_PADDING;
     private static final float WIDTH = COLUMNS * SLOT + (COLUMNS - 1) * SLOT_GAP + PADDING * 2;
@@ -82,24 +80,25 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
                 for (int i = 0; i < COLUMNS * ROWS; i++) {
                     renderer.sdf.roundedRect(slotX(x, i), slotY(y, i), SLOT, SLOT, UiTokens.RADIUS_CONTROL, ThemeColors.hudHeader());
                 }
-                drawItems(client, graphics, inventory, x, y);
+                drawItems(client, renderer, inventory, x, y);
             }
         } finally {
             pose.popMatrix();
         }
     }
 
-    private static void drawItems(Minecraft client, GuiGraphicsExtractor graphics, Inventory inventory, float x, float y) {
+    private static void drawItems(Minecraft client, Renderer2D renderer, Inventory inventory, float x, float y) {
+        var graphics = renderer.graphics();
         graphics.nextStratum();
         for (int i = 0; i < COLUMNS * ROWS; i++) {
             var stack = inventory.getItem(COLUMNS + i);
             if (stack.isEmpty()) continue;
-            PixelSnap.push(graphics, slotX(x, i) + (SLOT - ITEM_SIZE) / 2, slotY(y, i) + (SLOT - ITEM_SIZE) / 2, ITEM_SIZE, ITEM_TEXELS);
-            graphics.item(client.player, stack, 0, 0, i);
-            MenuText.enable(graphics);
-            graphics.itemDecorations(client.font, stack, 0, 0);
-            MenuText.end();
-            graphics.pose().popMatrix();
+            renderer.item(client.player, stack, slotX(x, i) + (SLOT - ITEM_SIZE) / 2, slotY(y, i) + (SLOT - ITEM_SIZE) / 2,
+                    ITEM_SIZE, i, () -> {
+                        MenuText.enable(graphics);
+                        graphics.itemDecorations(client.font, stack, 0, 0);
+                        MenuText.end();
+                    });
         }
     }
 
@@ -131,12 +130,6 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     @Override
     public boolean visibleForDragging() {
         return isEnabled() && visibility.value() > 0.001f;
-    }
-
-    @Override
-    protected void onEnable() {
-        visibility.reset(0);
-        clock.reset();
     }
 
     @Override

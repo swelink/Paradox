@@ -8,6 +8,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
@@ -17,6 +19,7 @@ import java.util.function.Supplier;
 
 public final class Renderer2D implements AutoCloseable {
     private static final float PACKED_LIMIT = 2047;
+    private static final float ITEM_UNITS = 16;
     final GuiGraphicsExtractor graphics;
     public final SdfPipeline sdf;
     public final TexturePipeline textures;
@@ -110,6 +113,31 @@ public final class Renderer2D implements AutoCloseable {
             vertices.addVertex(box[2], box[3], 0).setColor(bottomRight);
             vertices.addVertex(box[2], box[1], 0).setColor(topRight);
         });
+    }
+
+    public void item(LivingEntity owner, ItemStack stack, float x, float y, float size, int seed) {
+        item(owner, stack, x, y, size, seed, () -> {
+        });
+    }
+
+    public void item(LivingEntity owner, ItemStack stack, float x, float y, float size, int seed, Runnable decorations) {
+        if (closed || opacity == 0 || stack.isEmpty()) return;
+        var access = GuiGraphicsAccess.of(graphics);
+        if (opacity == 1) {
+            PixelSnap.push(graphics, x, y, size);
+        } else {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+        }
+        graphics.pose().scale(size / ITEM_UNITS);
+        access.paradox$itemOpacity(opacity);
+        try {
+            graphics.item(owner, stack, 0, 0, seed);
+            decorations.run();
+        } finally {
+            access.paradox$itemOpacity(1);
+            graphics.pose().popMatrix();
+        }
     }
 
     public float pixelSize() {

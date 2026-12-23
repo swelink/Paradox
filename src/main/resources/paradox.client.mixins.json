@@ -11,6 +11,7 @@
     "GuiGraphicsExtractorMixin",
     "ScissorStackInvoker",
     "GuiRendererMixin",
+    "GuiItemRenderStateOpacityMixin",
     "MinecraftRightClickAccess",
     "GuiTextRenderStateAccessor",
     "GuiRenderStateMenuTextMixin",

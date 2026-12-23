@@ -4,8 +4,8 @@ public final class HudSegments {
     public static final float HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     public static final float RADIUS = UiTokens.RADIUS_HUD;
     public static final float FONT_SIZE = UiTokens.TEXT_TITLE;
-    private static final String SEPARATOR = "|";
     private static final float PADDING = UiTokens.PANEL_PADDING;
+    public static final float OVERLAP = PADDING * 2 - UiTokens.SPACE_M;
     private static final float ICON_SIZE = 14;
     private static final float ICON_GAP = 5;
 
@@ -44,15 +44,6 @@ public final class HudSegments {
         return renderer.text.topInBox(y, HEIGHT, FONT_SIZE);
     }
 
-    public static float separatorWidth(Renderer2D renderer) {
-        return renderer.text.measure(SEPARATOR, FONT_SIZE).width();
-    }
-
-    public static float separator(Renderer2D renderer, float x, float y) {
-        renderer.text.draw(SEPARATOR, x, contentY(renderer, y), FONT_SIZE, UiTokens.TEXT_TERTIARY);
-        return x + separatorWidth(renderer);
-    }
-
     public static void background(Renderer2D renderer, float x, float y, float width, int edges) {
         boolean top = (edges & BlurRenderer.TOP) != 0;
         boolean bottom = (edges & BlurRenderer.BOTTOM) != 0;
@@ -63,6 +54,7 @@ public final class HudSegments {
                 top || right ? 0 : RADIUS,
                 bottom || right ? 0 : RADIUS,
                 bottom || left ? 0 : RADIUS};
+        BlurRenderer.shadow(renderer, x, y, width, HEIGHT, RADIUS);
         renderer.blur.frostedGlassShape(renderer, x, y, width, HEIGHT, ThemeColors.hudPanel(), corners, new float[4], 0);
     }
 }

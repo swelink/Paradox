@@ -11,7 +11,6 @@ import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.FrameClock;
-import cc.swelink.renderer.PixelSnap;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.SecondsSetting;
@@ -23,6 +22,7 @@ import cc.swelink.utils.hud.HudPlacement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.phys.EntityHitResult;
@@ -32,6 +32,7 @@ import java.util.Locale;
 public final class TargetHudModule extends Module implements PlacedHudElement {
     private final boolean Bypass = true;
 
+    private static final Identifier HEART = Paradox.id("icons/hud/heart.png");
     private static final int TRACK = 0xFF252529;
     private static final float MIN_WIDTH = 140;
     private static final float HEAD_SIZE = 42;
@@ -42,6 +43,8 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     private static final float BAR_INSET = 6;
     private static final float FONT_SIZE = UiTokens.TEXT_EMPHASIS;
     private static final float HEALTH_SIZE = UiTokens.TEXT_MICRO;
+    private static final float HEART_SIZE = 9;
+    private static final float HEART_GAP = 1.5f;
     private static final float DAMAGE_DURATION = 0.35f;
     private static final float TRAIL_HOLD = 0.3f;
     private static final int DAMAGE_COLOR = 0xFFFF5252;
@@ -69,7 +72,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     private boolean trailReleasing;
     private final FrameClock visibilityClock = new FrameClock();
     private float visibility;
-    private float width;
+    private final SpringAnimation widthMotion = new SpringAnimation();
     private boolean visible;
     private AbstractClientPlayer exitingTarget;
 
@@ -129,8 +132,8 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
         try (var renderer = new Renderer2D(graphics)) {
             String name = player.getName().getString();
             float targetWidth = Math.max(MIN_WIDTH, renderer.text.measure(name, FONT_SIZE).width() + HEAD_PANEL_WIDTH + INFO_PADDING * 2);
-            width = width <= 0 ? targetWidth : FrameClock.approach(width, targetWidth, 22, delta);
-            if (Math.abs(width - targetWidth) < 0.1f) width = targetWidth;
+            if (widthMotion.value() == 0) widthMotion.reset(targetWidth);
+            float width = widthMotion.update(targetWidth, 26, 1, delta);
             placement.update(client, width, HEIGHT);
             int edges = placement.touchedEdges();
             HudPopAnimation.reveal(renderer, animation, visibility, placement.x(), placement.y(), width, HEIGHT, edges);
@@ -154,7 +157,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
         damageAge = DAMAGE_DURATION;
         trailHold = 0;
         trailReleasing = false;
-        width = 0;
+        widthMotion.reset(0);
         placement.clearSize();
         visible = false;
         stopDragging();
@@ -225,22 +228,22 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
             renderer.sdf.clippedRoundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, colors.primary(),
                     barX - 1, barY - 1, barX + filled + (health >= 1 ? 1 : 0), barY + HEALTH_BAR_HEIGHT + 1);
         }
-        healthDigits.update(renderer, healthText(health * player.getMaxHealth()), delta);
-        healthDigits.draw(renderer, barX + (barWidth - healthDigits.width()) / 2,
+        int displayedHealth = Math.max(player.isAlive() ? 1 : 0, Math.round(health * player.getMaxHealth()));
+        healthDigits.update(renderer, Integer.toString(displayedHealth), delta);
+        float healthX = barX + (barWidth - healthDigits.width() - HEART_GAP - HEART_SIZE) / 2;
+        healthDigits.draw(renderer, healthX,
                 renderer.text.topInBox(barY, HEALTH_BAR_HEIGHT, HEALTH_SIZE), (glyphX, glyphY) -> ThemeColors.text());
-        if (visible) drawEquipment(renderer, player, contentX);
+        renderer.textures.icon(HEART, healthX + healthDigits.width() + HEART_GAP,
+                barY + (HEALTH_BAR_HEIGHT - HEART_SIZE) / 2, HEART_SIZE, ThemeColors.text());
+        drawEquipment(renderer, player, contentX);
     }
 
     private static void drawEquipment(Renderer2D renderer, AbstractClientPlayer player, float x) {
-        var graphics = renderer.graphics();
-        graphics.nextStratum();
+        renderer.graphics().nextStratum();
         for (int i = 0; i < SLOTS.length; i++) {
             var stack = player.getItemBySlot(SLOTS[i]);
             if (stack.isEmpty()) continue;
-            PixelSnap.push(graphics, x + i * (ITEM_SIZE + ITEM_GAP), ITEM_Y, ITEM_SIZE);
-            graphics.pose().scale(ITEM_SIZE / 16f);
-            graphics.item(player, stack, 0, 0, i);
-            graphics.pose().popMatrix();
+            renderer.item(player, stack, x + i * (ITEM_SIZE + ITEM_GAP), ITEM_Y, ITEM_SIZE, i);
         }
     }
 
@@ -267,8 +270,6 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
 
     @Override
     protected void onEnable() {
-        healthDigits.reset();
-        clearVisibility();
         resetHeldTarget();
     }
 

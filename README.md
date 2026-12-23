@@ -7,11 +7,11 @@
 [Issues](https://github.com/swelink/Paradox/issues)
 </div>
 
-Paradox is a free and open-source mixin-based utility client for Minecraft **26.3**, built on Fabric.
+Paradox is a free and open-source mixin-based utility client for Minecraft **26.4.1**, built on Fabric.
 
 ## Installation
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) 0.19.5 or newer for Minecraft 26.3.
+1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.4.1.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder.
 3. Download the latest `paradox-x.y.z.jar` from [Releases](https://github.com/swelink/Paradox/releases) and drop it in `mods`.
 4. Launch the game with Java 25 or newer.

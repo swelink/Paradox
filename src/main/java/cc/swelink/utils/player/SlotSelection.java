@@ -3,6 +3,8 @@ package cc.swelink.utils.player;
 import cc.swelink.mixin.MultiPlayerGameModeInvoker;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -54,6 +56,14 @@ public final class SlotSelection {
 
     public static ItemStack shownItem(Inventory current, ItemStack selected) {
         return hidden(current) ? current.getItem(shownSlot) : selected;
+    }
+
+    public static ItemStack shownItem(LivingEntity entity, ItemStack selected) {
+        return entity instanceof LocalPlayer player ? shownItem(player.getInventory(), selected) : selected;
+    }
+
+    public static boolean concealed(Inventory current) {
+        return hidden(current) && current.getSelectedSlot() != shownSlot;
     }
 
     private static boolean hidden(Inventory current) {

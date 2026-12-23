@@ -4,7 +4,6 @@ import cc.swelink.utils.network.GameConnection;
 import cc.swelink.Paradox;
 import cc.swelink.events.TickBoundaryEvent;
 import cc.swelink.systems.modules.combat.FakeLagModule;
-import cc.swelink.systems.modules.movement.elytraboost.ElytraBoostModule;
 import cc.swelink.systems.modules.movement.speed.SpeedModule;
 
 import net.minecraft.client.Minecraft;
@@ -28,7 +27,6 @@ public abstract class ConnectionRotationMixin {
         if (!GameConnection.activeOnClientThread((Connection) (Object) this)) {
             return;
         }
-        Paradox.MODULES.get(ElytraBoostModule.class).sent(packet);
         if (packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundClientTickEndPacket) {
             Paradox.EVENTS.post(new TickBoundaryEvent());
         }

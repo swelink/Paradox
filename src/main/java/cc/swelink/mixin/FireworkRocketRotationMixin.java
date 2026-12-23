@@ -32,8 +32,6 @@ public abstract class FireworkRocketRotationMixin {
             target = "Lnet/minecraft/world/entity/LivingEntity;getLookAngle()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 paradox$boostDirection(Vec3 original) {
         if (attachedToEntity == null || attachedToEntity != Minecraft.getInstance().player) return original;
-        var glided = Paradox.MODULES.get(ElytraBoostModule.class).boostRotation(Minecraft.getInstance().player);
-        if (glided != null) return glided.direction();
         if (Paradox.ROTATIONS.movementCorrection() == MoveFix.OFF) return original;
         var rotation = Paradox.ROTATIONS.packetRotation();
         return rotation == null ? original : rotation.direction();

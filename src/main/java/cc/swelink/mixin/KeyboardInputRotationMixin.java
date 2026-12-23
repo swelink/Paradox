@@ -1,6 +1,6 @@
 package cc.swelink.mixin;
 
-import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
+import cc.swelink.utils.player.InventoryActions;
 import cc.swelink.Paradox;
 import cc.swelink.events.InputEvent;
 import cc.swelink.systems.modules.movement.TargetStrafeModule;
@@ -39,7 +39,7 @@ public abstract class KeyboardInputRotationMixin extends ClientInput {
         }
         Input strafe = Paradox.MODULES.get(TargetStrafeModule.class).remap(client, movement);
         if (strafe != null) keyPresses = strafe;
-        boolean held = Paradox.MODULES.get(AutoTotemModule.class).holdsInput();
+        boolean held = InventoryActions.holdsInput();
         if (held) keyPresses = Input.EMPTY;
         if (correction == MoveFix.SPOOF && strafe == null && !held) SpoofMoveFix.aim(movement, player.getYRot(), keyPresses,
                 Paradox.ROTATIONS.movementYaw(player.getYRot()));

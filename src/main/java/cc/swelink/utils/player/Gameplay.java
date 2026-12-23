@@ -1,8 +1,6 @@
 package cc.swelink.utils.player;
 
-import cc.swelink.Paradox;
 import cc.swelink.gui.screens.ClickGuiScreen;
-import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,7 +14,7 @@ public final class Gameplay {
     }
 
     public static boolean inMenu(Minecraft client) {
-        return screen(client) != null || Paradox.MODULES.get(AutoTotemModule.class).blocksActions();
+        return screen(client) != null || InventoryActions.blocksActions();
     }
 
     public static Screen screen(Minecraft client) {

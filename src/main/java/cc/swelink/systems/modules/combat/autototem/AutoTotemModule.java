@@ -2,13 +2,8 @@ package cc.swelink.systems.modules.combat.autototem;
 
 import cc.swelink.events.EventHandler;
 import cc.swelink.events.IncomingPacketEvent;
-import cc.swelink.events.InputEvent;
-import cc.swelink.events.OverlayRenderEvent;
-import cc.swelink.events.PacketSentEvent;
-import cc.swelink.mixin.AbstractContainerScreenInvoker;
+import cc.swelink.events.TargetRefreshEvent;
 import cc.swelink.mixin.EntityEventPacketAccessor;
-import cc.swelink.mixin.MouseHandlerAccessor;
-import cc.swelink.renderer.FrameClock;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
 import cc.swelink.settings.ModeSetting;
@@ -17,342 +12,122 @@ import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.combat.autototem.mode.AutoTotemMode;
 import cc.swelink.systems.modules.combat.autototem.mode.NormalAutoTotem;
 import cc.swelink.systems.modules.combat.autototem.mode.TotemGuardAutoTotem;
-import cc.swelink.utils.player.Gameplay;
-import cc.swelink.utils.time.GameTime;
+import cc.swelink.utils.player.InventoryActionSettings;
+import cc.swelink.utils.player.InventoryActions;
 
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
-import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Items;
 
-import org.lwjgl.sdl.SDLMouse;
-
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
-public final class AutoTotemModule extends Module {
+public final class AutoTotemModule extends Module implements InventoryActions.Timing {
     private final boolean Bypass = true;
 
     private static final byte TOTEM_POP = 35;
-    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "TotemGuard"));
+    private static final int SWAP_PRIORITY = -100;
+    private static final long TICK_NANOS = 50_000_000L;
+    private final ModeSetting mode = addSetting(new ModeSetting("Mode", NormalAutoTotem.NAME, NormalAutoTotem.NAME, "TotemGuard"));
     private final BooleanSetting offhand = addSetting(new BooleanSetting("Offhand", true));
-    private final BooleanSetting silent = addSetting(new BooleanSetting("Silent", false));
-    private final ModeSetting silentMode = addSetting(new ModeSetting("Silent mode", "Normal", "Normal", "Grim"));
     private final IntSetting hotbarSlot = addSetting(new IntSetting("Hotbar slot", 0, 0, 9) {
         @Override
         protected String formatValue(int value) {
             return value == 0 ? "Off" : Integer.toString(value);
         }
     }.bounded());
-    private final NormalAutoTotem normal = new NormalAutoTotem(this);
+    private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
+    private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
+    private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
+    private final InventoryActionSettings inventory = new InventoryActionSettings(this::addSetting, "Silent", false,
+            InventoryActionSettings.NORMAL, 100, true, () -> mode.get().equals(NormalAutoTotem.NAME));
+    private final NormalAutoTotem normal = new NormalAutoTotem(this, inventory);
     private final TotemGuardAutoTotem totemGuard = new TotemGuardAutoTotem(this);
     private final List<AutoTotemMode> modes = List.of(normal, totemGuard);
-    private boolean arrived;
-    private boolean sentSprint;
-    private Input sentInput = Input.EMPTY;
-    private final FrameClock clock = new FrameClock();
-    private InventoryScreen screen;
-    private boolean opened;
-    private boolean silentOpen;
-    private boolean clicked;
-    private boolean releasedKeys;
-    private boolean grimHold;
-    private boolean closedThisTick;
-    private long wait;
-    private Slot target;
-    private int destination = -1;
-    private long hoverStarted;
-    private long swapped;
-    private double cursorX = Double.NaN;
-    private double cursorY = Double.NaN;
+    private final InventoryActions actions = new InventoryActions(this, true);
+    private final HotbarTotem hotbar = new HotbarTotem();
 
     public AutoTotemModule() {
         super("AutoTotem", "Puts a totem in offhand or slot", Category.COMBAT);
+        switchDelay.visibleWhen(() -> offhand.get() && mode.get().equals(NormalAutoTotem.NAME));
+        swapBackDelay.visibleWhen(offhand::get);
+        silentSwap.visibleWhen(offhand::get);
         for (var totemMode : modes) {
             for (var setting : totemMode.settings()) {
                 addSetting(setting);
             }
         }
-        silentMode.visibleWhen(silent::get);
+    }
+
+    @Override
+    protected void onDisable() {
+        var client = Minecraft.getInstance();
+        actions.cancel(client);
+        hotbar.reset(client);
+    }
+
+    @Override
+    public void tick(Minecraft client) {
+        hotbar.advance();
+        int destination = client.player == null || hotbar.busy(client) || swapsFromHotbar(client) ? -1 : destination(client.player);
+        var totems = destination < 0 ? List.<Slot>of() : totems(client.player, destination);
+        if (actions.update(client, totems, destination)) totemGuard.recordInterval();
     }
 
     public boolean selected(AutoTotemMode candidate) {
         return mode.get().equals(candidate.name());
     }
 
-    private AutoTotemMode selectedMode() {
-        for (var totemMode : modes) {
-            if (selected(totemMode)) return totemMode;
-        }
-        return normal;
+    @Override
+    public boolean silent() {
+        return inventory.silent();
     }
 
     @Override
-    public void tick(Minecraft client) {
-        var player = client.player;
-        if (player == null || client.gameMode == null || !player.isAlive() || player.isSpectator()
-                || player.isCreative() || client.gameMode.isServerControlledInventory()) {
-            reset(client);
-            return;
-        }
-        if (screen != null && client.gui.screen() != screen) {
-            reset(client);
-            return;
-        }
-        if (silentOpen && (Gameplay.screen(client) != null || player.containerMenu != player.inventoryMenu)) {
-            closeSilent(client);
-            return;
-        }
-        if (swapped != 0) {
-            if (GameTime.nanos() - swapped >= closeDelayNanos()) {
-                if (silentOpen) closeSilent(client);
-                else if (opened) close(client);
-                reset(client);
-            }
-            return;
-        }
-
-        int next = destination(client);
-        if (next < 0 || !hasTotem(client, next)) {
-            if (silentOpen) closeSilent(client);
-            else if (screen != null && opened) close(client);
-            reset(client);
-            return;
-        }
-
-        if (!active()) {
-            if (!client.getWindow().isFocused()) return;
-
-            if (player.isUsingItem()) client.gameMode.releaseUsingItem(player);
-            if (silent() && Gameplay.screen(client) == null && player.containerMenu == player.inventoryMenu) {
-                silentOpen = true;
-                if (!grim()) {
-                    releasedKeys = true;
-                    KeyMapping.releaseAll();
-                    if (player.isSprinting()) player.setSprinting(false);
-                }
-            } else if (client.gui.screen() instanceof InventoryScreen existing) {
-                screen = existing;
-                opened = false;
-            } else if (client.gui.screen() == null) {
-                screen = new InventoryScreen(player);
-                opened = true;
-                client.gui.setScreen(screen);
-            } else {
-                return;
-            }
-            destination = -1;
-            target = null;
-            cursorX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
-            cursorY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
-            clock.reset();
-        }
-        if (next != destination || !valid(client, target, next)) {
-            destination = next;
-            target = pickTotem(client, next);
-            hoverStarted = 0;
-            arrived = false;
-        }
-
-        if (target == null || !menu(client).getCarried().isEmpty()) {
-            hoverStarted = 0;
-            return;
-        }
-        if (!silentOpen && mouseMovement() && !arrived) {
-            hoverStarted = 0;
-            return;
-        }
-        long now = GameTime.nanos();
-        if (hoverStarted == 0) {
-            hoverStarted = now;
-            wait = selectedMode().hoverWait();
-        }
-        if (now - hoverStarted < wait) return;
-        if (silentOpen && grim()) grimHold = true;
-        if (!still()) return;
-
-        client.gameMode.handleContainerInput(menu(client).containerId, target.index, destination,
-                ContainerInput.SWAP, player);
-        clicked = true;
-        swapped = now;
-        totemGuard.recordInterval();
-        if (silentOpen && grim()) closeSilent(client);
+    public boolean grim() {
+        return inventory.grim();
     }
 
-    @EventHandler
-    private void onOverlayRender(OverlayRenderEvent event) {
-        var client = event.client();
-        if (!mouseMovement() || screen == null || target == null || swapped != 0 || client.gui.screen() != screen) return;
-        var window = client.getWindow();
-        var access = (AbstractContainerScreenInvoker) screen;
-        double scaleX = (double) window.getScreenWidth() / window.getGuiScaledWidth();
-        double scaleY = (double) window.getScreenHeight() / window.getGuiScaledHeight();
-        double goalX = (access.paradox$leftPos() + target.x + 8) * scaleX;
-        double goalY = (access.paradox$topPos() + target.y + 8) * scaleY;
-        if (Double.isNaN(cursorX)) {
-            cursorX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
-            cursorY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
-        }
-        float dt = clock.nextDelta();
-        double nextX = FrameClock.approach((float) cursorX, (float) goalX, normal.mouseSpeed(), dt);
-        double nextY = FrameClock.approach((float) cursorY, (float) goalY, normal.mouseSpeed(), dt);
-        if (Math.abs(nextX - goalX) < 0.5 && Math.abs(nextY - goalY) < 0.5) {
-            nextX = goalX;
-            nextY = goalY;
-            arrived = true;
-        }
-        if (nextX == cursorX && nextY == cursorY && !locksMouse()) return;
-        cursorX = nextX;
-        cursorY = nextY;
-        SDLMouse.SDL_WarpMouseInWindow(window.handle(), (float) cursorX, (float) cursorY);
-        var mouse = (MouseHandlerAccessor) client.mouseHandler;
-        mouse.paradox$setXpos(cursorX);
-        mouse.paradox$setYpos(cursorY);
-    }
-
-    public boolean locksMouse() {
-        return silentBusy() || isEnabled() && selectedMode().lockMouse() && mouseMovement() && screen != null && target != null
-                && swapped == 0 && !Double.isNaN(cursorX);
-    }
-
-    public boolean holdsInput() {
-        return isEnabled() && (screen != null && (swapped == 0 || totemGuard() && clicked)
-                || silentOpen && (!grim() || grimHold));
-    }
-
-    public boolean silentBusy() {
-        return isEnabled() && silentOpen && !grim();
-    }
-
-    public boolean blocksActions() {
-        return silentBusy() || isEnabled() && closedThisTick;
-    }
-
-    private boolean totemGuard() {
+    @Override
+    public boolean guarded() {
         return selected(totemGuard);
     }
 
-    private void close(Minecraft client) {
-        if (clicked && totemGuard()) closedThisTick = true;
-        client.player.closeContainer();
+    @Override
+    public long hoverWait() {
+        return selectedMode().hoverWait();
     }
 
-    private boolean grim() {
-        return silentMode.get().equals("Grim");
-    }
-
-    public boolean silent() {
-        return silent.get();
-    }
-
-    public boolean grimSilent() {
-        return grim() && silent();
-    }
-
-    private boolean mouseMovement() {
-        return selectedMode().mouseMovement();
-    }
-
-    private long closeDelayNanos() {
+    @Override
+    public long closeDelayNanos() {
         return selectedMode().closeDelayNanos();
     }
 
-    private boolean active() {
-        return screen != null || silentOpen;
+    @Override
+    public int pool(int count) {
+        return selectedMode().pool(count);
     }
 
-    private AbstractContainerMenu menu(Minecraft client) {
-        return silentOpen ? client.player.inventoryMenu : screen.getMenu();
+    @Override
+    public boolean mouseMovement() {
+        return selectedMode().mouseMovement();
     }
 
-    private void closeSilent(Minecraft client) {
-        if (clicked && client.player != null && client.getConnection() != null) {
-            client.getConnection().send(new ServerboundContainerClosePacket(client.player.inventoryMenu.containerId));
-            if (totemGuard()) closedThisTick = true;
-        }
-        boolean restore = releasedKeys && Gameplay.screen(client) == null;
-        reset(client);
-        if (restore) KeyMapping.setAll();
+    @Override
+    public boolean lockMouse() {
+        return selectedMode().lockMouse();
     }
 
-    @EventHandler(priority = Integer.MAX_VALUE)
-    private void onInput(InputEvent event) {
-        if (!holdsInput()) return;
-        event.input(Input.EMPTY);
-        var player = event.client().player;
-        if (player != null && player.isSprinting()) player.setSprinting(false);
+    @Override
+    public int mouseSpeed() {
+        return inventory.mouseSpeed();
     }
 
-    private int destination(Minecraft client) {
-        var player = client.player;
-        var inventory = player.getInventory();
-        if (offhand.get() && !player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return Inventory.SLOT_OFFHAND;
-        if (hotbarSlot.get() > 0 && !inventory.getItem(hotbarSlot.get() - 1).is(Items.TOTEM_OF_UNDYING)) {
-            return hotbarSlot.get() - 1;
-        }
-        return -1;
-    }
-
-    private boolean valid(Minecraft client, Slot slot, int destination) {
-        if (slot == null) return false;
-        var player = client.player;
-        var inventory = player.getInventory();
-        int index = slot.getContainerSlot();
-        return slot.container == inventory && index >= 0 && index < Inventory.INVENTORY_SIZE && index != destination
-                && slot.getItem().is(Items.TOTEM_OF_UNDYING) && slot.mayPickup(player)
-                && slot.mayPlace(inventory.getItem(destination));
-    }
-
-    private boolean hasTotem(Minecraft client, int destination) {
-        for (var slot : client.player.inventoryMenu.slots) {
-            if (valid(client, slot, destination)) return true;
-        }
-        return false;
-    }
-
-    private Slot pickTotem(Minecraft client, int destination) {
-        if (silentOpen) {
-            var totems = new ArrayList<Slot>();
-            for (var slot : client.player.inventoryMenu.slots) {
-                if (valid(client, slot, destination)) totems.add(slot);
-            }
-            return totems.isEmpty() ? null : totems.get(ThreadLocalRandom.current().nextInt(totems.size()));
-        }
-        var window = client.getWindow();
-        var access = (AbstractContainerScreenInvoker) screen;
-        double scaleX = (double) window.getScreenWidth() / window.getGuiScaledWidth();
-        double scaleY = (double) window.getScreenHeight() / window.getGuiScaledHeight();
-        double mouseX = ((MouseHandlerAccessor) client.mouseHandler).paradox$xpos();
-        double mouseY = ((MouseHandlerAccessor) client.mouseHandler).paradox$ypos();
-        var totems = new ArrayList<Slot>();
-        for (var slot : screen.getMenu().slots) {
-            if (valid(client, slot, destination)) totems.add(slot);
-        }
-        if (totems.isEmpty()) return null;
-        totems.sort(Comparator.comparingDouble(slot -> {
-            double dx = (access.paradox$leftPos() + slot.x + 8) * scaleX - mouseX;
-            double dy = (access.paradox$topPos() + slot.y + 8) * scaleY - mouseY;
-            return dx * dx + dy * dy;
-        }));
-        int pool = selectedMode().pool(totems.size());
-        return totems.get(ThreadLocalRandom.current().nextInt(pool));
-    }
-
-    private boolean still() {
-        return !sentSprint && !sentInput.forward() && !sentInput.backward() && !sentInput.left() && !sentInput.right()
-                && !sentInput.jump() && !sentInput.shift();
+    @EventHandler(priority = SWAP_PRIORITY)
+    private void onTargetRefresh(TargetRefreshEvent event) {
+        swapFromHotbar(event.client());
     }
 
     @EventHandler
@@ -362,55 +137,42 @@ public final class AutoTotemModule extends Module {
                 && entityEvent.getEventId() == TOTEM_POP
                 && ((EntityEventPacketAccessor) entityEvent).paradox$entityId() == player.getId()) {
             totemGuard.popped();
+            hotbar.popped();
         }
     }
 
-    @EventHandler
-    private void onPacketSent(PacketSentEvent event) {
-        if (event.packet() instanceof ServerboundClientTickEndPacket) {
-            closedThisTick = false;
-        } else if (event.packet() instanceof ServerboundPlayerInputPacket input) {
-            sentInput = input.input();
-        } else if (event.packet() instanceof ServerboundPlayerCommandPacket command) {
-            if (command.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING) sentSprint = true;
-            if (command.getAction() == ServerboundPlayerCommandPacket.Action.STOP_SPRINTING) sentSprint = false;
+    private void swapFromHotbar(Minecraft client) {
+        if (client.player == null) return;
+        if (hotbar.update(client, swapsFromHotbar(client), this::switchTicks, swapBackDelay.get(), silentSwap.get())) {
+            totemGuard.recordInterval();
         }
     }
 
-    @Override
-    protected void onEnable() {
-        var player = Minecraft.getInstance().player;
-        sentSprint = player != null && player.isSprinting();
-        sentInput = player == null ? Input.EMPTY : player.input.keyPresses;
-        closedThisTick = false;
+    private boolean swapsFromHotbar(Minecraft client) {
+        return !actions.active() && destination(client.player) == Inventory.SLOT_OFFHAND && hotbar.available(client);
     }
 
-    @Override
-    protected void onDisable() {
-        var client = Minecraft.getInstance();
-        if (silentOpen) {
-            closeSilent(client);
-            return;
-        }
-        if (screen != null && opened && client.player != null && client.gui.screen() == screen) {
-            client.player.closeContainer();
-        }
-        reset(client);
+    private int switchTicks() {
+        return selected(totemGuard) ? (int) Math.ceilDiv(totemGuard.hoverWait(), TICK_NANOS) : switchDelay.get();
     }
 
-    private void reset(Minecraft client) {
-        arrived = false;
-        screen = null;
-        opened = false;
-        silentOpen = false;
-        clicked = false;
-        releasedKeys = false;
-        grimHold = false;
-        target = null;
-        destination = -1;
-        hoverStarted = 0;
-        swapped = 0;
-        cursorX = Double.NaN;
-        cursorY = Double.NaN;
+    private AutoTotemMode selectedMode() {
+        return selected(totemGuard) ? totemGuard : normal;
+    }
+
+    private int destination(LocalPlayer player) {
+        if (offhand.get() && !player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return Inventory.SLOT_OFFHAND;
+        int hotbar = hotbarSlot.get() - 1;
+        return hotbar >= 0 && !player.getInventory().getItem(hotbar).is(Items.TOTEM_OF_UNDYING) ? hotbar : -1;
+    }
+
+    private static List<Slot> totems(LocalPlayer player, int destination) {
+        var inventory = player.getInventory();
+        return player.inventoryMenu.slots.stream().filter(slot -> {
+            int index = slot.getContainerSlot();
+            return slot.container == inventory && index >= 0 && index < Inventory.INVENTORY_SIZE && index != destination
+                    && slot.getItem().is(Items.TOTEM_OF_UNDYING) && slot.mayPickup(player)
+                    && slot.mayPlace(inventory.getItem(destination));
+        }).toList();
     }
 }

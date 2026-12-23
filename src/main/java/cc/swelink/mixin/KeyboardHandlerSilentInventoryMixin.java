@@ -1,7 +1,6 @@
 package cc.swelink.mixin;
 
-import cc.swelink.Paradox;
-import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
+import cc.swelink.utils.player.InventoryActions;
 
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.KeyEvent;
@@ -15,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardHandlerSilentInventoryMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void paradox$silentInventory(long window, int action, KeyEvent event, CallbackInfo ci) {
-        if (action != 0 && Paradox.MODULES.get(AutoTotemModule.class).silentBusy()) ci.cancel();
+        if (action != 0 && InventoryActions.silentBusy()) ci.cancel();
     }
 }

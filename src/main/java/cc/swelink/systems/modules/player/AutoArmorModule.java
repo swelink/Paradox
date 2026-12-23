@@ -1,13 +1,13 @@
 package cc.swelink.systems.modules.player;
 
-import cc.swelink.mixin.LocalPlayerInputAccess;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
-import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.player.AttributeSwap;
 import cc.swelink.utils.player.Gameplay;
+import cc.swelink.utils.player.InventoryActionSettings;
+import cc.swelink.utils.player.InventoryActions;
 import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
 
@@ -20,35 +20,57 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
+import java.util.List;
+
 public final class AutoArmorModule extends Module {
     private final boolean Bypass = true;
 
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private final ModeSetting swapMode = addSetting(new ModeSetting("Swap mode", "Vanilla", "Vanilla", "Click"));
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
+    private final IntSetting equipDelay = addSetting(new IntSetting("Equip delay", 1, 0, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
+    private final InventoryActionSettings inventorySettings = new InventoryActionSettings(this::addSetting, "Silent inventory", true,
+            InventoryActionSettings.GRIM, 100, true, () -> true);
+    private final InventoryActions actions = new InventoryActions(inventorySettings, false);
     private int originalSlot = -1;
     private long ticks;
     private long useTick = -1;
     private long restoreTick;
-    private long nextSwap;
+    private long foundTick = -1;
+    private boolean removed;
 
     public AutoArmorModule() {
-        super("AutoArmor", "Equips better armor from your hotbar", Category.PLAYER);
-        swapBackDelay.visibleWhen(() -> !clickMode());
+        super("AutoArmor", "Equips better armor from your inventory", Category.PLAYER);
     }
 
     @Override
     protected void onDisable() {
-        restoreSlot(Minecraft.getInstance());
+        var client = Minecraft.getInstance();
+        actions.cancel(client);
+        restoreSlot(client);
         useTick = -1;
+        foundTick = -1;
+        removed = false;
+    }
+
+    @Override
+    public void tick(Minecraft client) {
+        if (client.player == null || client.gameMode == null) return;
+        if (!actions.free(client) || !actions.active() && (originalSlot >= 0 || !removed && busy(client))) {
+            actions.cancel(client);
+            return;
+        }
+        var source = storedSource(client.player);
+        boolean removing = source != null && source.index < InventoryMenu.INV_SLOT_START;
+        if (actions.update(client, source == null ? List.of() : List.of(source), 0, ContainerInput.QUICK_MOVE)) removed = removing;
     }
 
     @Override
@@ -64,13 +86,28 @@ public final class AutoArmorModule extends Module {
             }
             return;
         }
-        if (ticks < nextSwap || !Gameplay.focused(client) || busy(client) || player.isSpectator()) return;
+        if (actions.active() || !Gameplay.focused(client) || busy(client) || player.isSpectator()) return;
         for (var slot : SLOTS) {
             int hotbar = bestSlot(player, slot);
-            if (hotbar < 0) continue;
-            if (equip(client, slot, hotbar)) nextSwap = ticks + switchDelay.get() + 1;
+            if (!Inventory.isHotbarSlot(hotbar)) continue;
+            if (foundTick < 0) foundTick = ticks;
+            if (ticks - foundTick >= switchDelay.get() && equip(client, hotbar)) foundTick = -1;
             return;
         }
+        foundTick = -1;
+    }
+
+    private static Slot storedSource(LocalPlayer player) {
+        Slot source = null;
+        for (var slot : SLOTS) {
+            int found = bestSlot(player, slot);
+            if (Inventory.isHotbarSlot(found)) return null;
+            if (found < 0 || source != null) continue;
+            var worn = player.inventoryMenu.getSlot(InventoryMenu.ARMOR_SLOT_START + EquipmentSlot.HEAD.getIndex() - slot.getIndex());
+            if (!worn.hasItem()) source = player.inventoryMenu.getSlot(found);
+            else if (player.getInventory().getFreeSlot() >= 0) source = worn;
+        }
+        return source;
     }
 
     private void use(Minecraft client) {
@@ -82,21 +119,14 @@ public final class AutoArmorModule extends Module {
         ItemUse.useHeld(client, InteractionHand.MAIN_HAND);
     }
 
-    private boolean equip(Minecraft client, EquipmentSlot slot, int hotbar) {
-        var player = client.player;
-        var inventory = player.getInventory();
-        if (clickMode() && hotbar != inventory.getSelectedSlot()) {
-            if (!quiet(player) || player.containerMenu != player.inventoryMenu) return false;
-            int menuSlot = InventoryMenu.ARMOR_SLOT_START + EquipmentSlot.HEAD.getIndex() - slot.getIndex();
-            client.gameMode.handleContainerInput(player.inventoryMenu.containerId, menuSlot, hotbar, ContainerInput.SWAP, player);
-            return true;
-        }
+    private boolean equip(Minecraft client, int hotbar) {
+        var inventory = client.player.getInventory();
         if (hotbar != inventory.getSelectedSlot()) {
             if (!SlotSelection.begin(this, inventory, silentSwap.get())) return false;
             originalSlot = inventory.getSelectedSlot();
             AttributeSwap.swap(client, hotbar);
-            if (switchDelay.get() > 0) {
-                useTick = ticks + switchDelay.get();
+            if (equipDelay.get() > 0) {
+                useTick = ticks + equipDelay.get();
                 return true;
             }
             restoreTick = ticks + swapBackDelay.get();
@@ -112,14 +142,14 @@ public final class AutoArmorModule extends Module {
         var inventory = player.getInventory();
         double best = score(worn, slot);
         int found = -1;
-        for (int hotbar = 0; hotbar < Inventory.getSelectionSize(); hotbar++) {
-            var stack = inventory.getItem(hotbar);
+        for (int index = 0; index < Inventory.INVENTORY_SIZE; index++) {
+            var stack = inventory.getItem(index);
             var equippable = stack.get(DataComponents.EQUIPPABLE);
             if (equippable == null || equippable.slot() != slot || !equippable.swappable() || stack.is(Items.ELYTRA)) continue;
             double score = score(stack, slot);
             if (score > best) {
                 best = score;
-                found = hotbar;
+                found = index;
             }
         }
         return found;
@@ -149,15 +179,5 @@ public final class AutoArmorModule extends Module {
     private static boolean busy(Minecraft client) {
         var player = client.player;
         return player.isUsingItem() || player.isHandsBusy() || client.gameMode.isDestroying();
-    }
-
-    private boolean clickMode() {
-        return swapMode.get().equals("Click");
-    }
-
-    private static boolean quiet(LocalPlayer player) {
-        var sent = ((LocalPlayerInputAccess) player).paradox$lastSentInput();
-        return !player.isSprinting() && !player.isShiftKeyDown() && !sent.shift()
-                && !sent.forward() && !sent.backward() && !sent.left() && !sent.right();
     }
 }

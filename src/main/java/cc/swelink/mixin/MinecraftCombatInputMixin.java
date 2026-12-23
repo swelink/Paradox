@@ -3,7 +3,7 @@ package cc.swelink.mixin;
 import cc.swelink.Paradox;
 import cc.swelink.events.ManualUseEvent;
 import cc.swelink.events.TargetRefreshEvent;
-import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
+import cc.swelink.utils.player.InventoryActions;
 
 import net.minecraft.client.Minecraft;
 
@@ -24,7 +24,7 @@ public abstract class MinecraftCombatInputMixin {
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"), cancellable = true)
     private void paradox$silentInventory(CallbackInfo ci) {
-        if (Paradox.MODULES.get(AutoTotemModule.class).blocksActions()) ci.cancel();
+        if (InventoryActions.blocksActions()) ci.cancel();
     }
 
     @Inject(method = "handleKeybinds", at = @At(value = "INVOKE",

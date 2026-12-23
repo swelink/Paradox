@@ -101,6 +101,7 @@ import cc.swelink.systems.modules.render.esp.EspModule;
 import cc.swelink.systems.modules.world.AutoDrainModule;
 import cc.swelink.systems.modules.world.AutoWebModule;
 import cc.swelink.systems.modules.world.TimerModule;
+import cc.swelink.utils.player.InventoryActions;
 import cc.swelink.utils.player.SlotSelection;
 
 import cc.swelink.gui.screens.ClickGuiScreen;
@@ -128,6 +129,7 @@ public class ModuleManager {
             return;
         }
         Paradox.EVENTS.subscribe(this);
+        Paradox.EVENTS.subscribe(new InventoryActions.Listener());
         var velocity = new VelocityModule();
         var esp = new EspModule();
         var criticals = new CriticalsModule();

@@ -8,7 +8,6 @@ import cc.swelink.events.TargetRefreshEvent;
 import cc.swelink.mixin.LocalPlayerInputAccess;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
-import cc.swelink.settings.ModeSetting;
 import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
@@ -18,6 +17,8 @@ import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.AttributeSwap;
 import cc.swelink.utils.player.Gameplay;
+import cc.swelink.utils.player.InventoryActionSettings;
+import cc.swelink.utils.player.InventoryActions;
 import cc.swelink.utils.player.InventoryUtils;
 import cc.swelink.utils.player.ItemUse;
 import cc.swelink.utils.player.SlotSelection;
@@ -35,14 +36,15 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.function.Predicate;
+import java.util.List;
 
 public final class DiveMaceModule extends Module {
     private final boolean Bypass = true;
@@ -51,12 +53,17 @@ public final class DiveMaceModule extends Module {
         IDLE, TAKEOFF, CLIMB, DIVE, STRIKE, RECOVER
     }
 
+    private record Move(boolean elytra) {
+        private boolean matches(ItemStack stack) {
+            return elytra ? usable(stack) : chestplate(stack);
+        }
+    }
+
     private static final int ROTATION_PRIORITY = 6;
     private static final int STRIKE_TIMEOUT_TICKS = 8;
     private static final int RELEASE_TICKS = 2;
     private static final int ROCKET_ARRIVAL_MARGIN_TICKS = 5;
     private static final int MILLISECONDS_PER_TICK = 50;
-    private static final int CHEST_MENU_SLOT = 6;
     private static final int MAX_TAKEOFF_TRIES = 4;
     private static final int TAKEOFF_TIMEOUT = 40;
     private static final int RETRY_TICKS = 100;
@@ -71,12 +78,14 @@ public final class DiveMaceModule extends Module {
     private static final double ROCKET_MIN_DISTANCE = 8;
     private static final double LINE_UP = 0.9;
     private final IntSetting height = addSetting(new IntSetting("Height", 10, 3, 15));
-    private final ModeSetting swapMode = addSetting(new ModeSetting("Swap mode", "Vanilla", "Vanilla", "Click"));
     private final BooleanSetting shieldBreaker = addSetting(new BooleanSetting("Shield breaker", true));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final IntSetting switchDelay = addSetting(new IntSetting("Switch delay", 1, 0, 20));
     private final IntSetting swapBackDelay = addSetting(new IntSetting("Swap back delay", 2, 1, 20));
     private final BooleanSetting silentSwap = addSetting(new BooleanSetting("Silent swap", false));
+    private final InventoryActionSettings inventorySettings = new InventoryActionSettings(this::addSetting, "Silent inventory", true,
+            InventoryActionSettings.GRIM, 0, false, () -> true);
+    private final InventoryActions actions = new InventoryActions(inventorySettings, false);
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
     private final AimPointSettings aim = new AimPointSettings(this::addSetting);
     private LocalPlayer owner;
@@ -98,6 +107,8 @@ public final class DiveMaceModule extends Module {
     private long glideReadyTick;
     private int takeoffTries;
     private int takeoffWait;
+    private Move move;
+    private long moveEnd;
 
     public DiveMaceModule() {
         super("DiveMace", "Elytra dives with a mace", Category.COMBAT);
@@ -109,6 +120,8 @@ public final class DiveMaceModule extends Module {
         var client = Minecraft.getInstance();
         restoreElytra |= client.player != null && client.player == owner
                 && (state == State.STRIKE || state == State.RECOVER);
+        move = null;
+        actions.cancel(client);
         restoreSlot(client);
         state = State.IDLE;
         target = null;
@@ -120,14 +133,19 @@ public final class DiveMaceModule extends Module {
 
     public void tickSwap(Minecraft client) {
         ticks++;
-        if (originalSlot >= 0 && ticks >= restoreTick) restoreSlot(client);
+        if (originalSlot >= 0 && !actions.active() && (move != null || ticks >= restoreTick)) restoreSlot(client);
+        if (move != null) advanceMove(client);
     }
 
     @Override
     public void tick(Minecraft client) {
         var player = client.player;
         if (player == null || player != owner || client.level == null || client.gameMode == null
-                || !Gameplay.focused(client) || !validTarget(client, target)) return;
+                || !Gameplay.focused(client) && !actions.active() || !validTarget(client, target)) return;
+        if (actions.active()) {
+            if (state != State.IDLE) aim(client, rotations.current(client));
+            return;
+        }
         switch (state) {
             case TAKEOFF -> aim(client, launching(player) ? lookAtTarget(client) : new Rotation(lookAtTarget(client).yaw(), CLIMB_PITCH));
             case CLIMB -> {
@@ -156,10 +174,11 @@ public final class DiveMaceModule extends Module {
             swapped = false;
             rescue = false;
             restoreElytra = false;
+            move = null;
         }
         wantsRocket = false;
         if (player.isFallFlying() || player.onGround()) rescue = false;
-        if (!Gameplay.focused(client)) return;
+        if (!Gameplay.focused(client) || move != null) return;
         if (restoreElytra) {
             restoreElytra = false;
             equipElytra(client);
@@ -197,6 +216,7 @@ public final class DiveMaceModule extends Module {
 
     private void idle(Minecraft client) {
         var player = client.player;
+        if (chestSlot(player) < 0) swapped = false;
         if (swapped && player.onGround()) {
             swapChest(client);
             return;
@@ -215,20 +235,46 @@ public final class DiveMaceModule extends Module {
         var player = client.player;
         if (InventoryUtils.findHotbar(player.getInventory(), Items.MACE) < 0 || !hasRockets(player)) return false;
         var chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (usable(chest)) return bringToHotbar(client, DiveMaceModule::chestplate);
-        return bringToHotbar(client, DiveMaceModule::usable) && swapChest(client);
+        if (usable(chest)) return bringToHotbar(client, false);
+        return bringToHotbar(client, true) && swapChest(client);
     }
 
     private static boolean chestplate(ItemStack stack) {
         return stack.is(ItemTags.CHEST_ARMOR) && !stack.is(Items.ELYTRA);
     }
 
-    private static boolean bringToHotbar(Minecraft client, Predicate<ItemStack> matches) {
-        var inventory = client.player.getInventory();
-        if (InventoryUtils.findHotbar(inventory, matches) >= 0) return true;
-        int stored = InventoryUtils.findInventory(inventory, matches);
-        int empty = InventoryUtils.findHotbar(inventory, ItemStack::isEmpty);
-        return stored >= 0 && empty >= 0 && InventoryUtils.swapPlayerInventoryItem(client, stored, empty);
+    private boolean bringToHotbar(Minecraft client, boolean elytra) {
+        var wanted = new Move(elytra);
+        if (InventoryUtils.findHotbar(client.player.getInventory(), wanted::matches) >= 0) return true;
+        if (!moveSources(client.player, wanted).isEmpty()) beginMove(wanted);
+        return false;
+    }
+
+    private void beginMove(Move next) {
+        move = next;
+        moveEnd = ticks + inventorySettings.ticks() + TAKEOFF_TIMEOUT;
+    }
+
+    private void advanceMove(Minecraft client) {
+        if (client.player == null || client.player != owner || ticks >= moveEnd) {
+            actions.cancel(client);
+            move = null;
+            return;
+        }
+        if (!actions.free(client)) return;
+        var sources = moveSources(client.player, move);
+        boolean clicked = actions.update(client, sources, emptyHotbarSlot(client.player.getInventory()));
+        if (!actions.active() && (clicked || sources.isEmpty())) move = null;
+    }
+
+    private static List<Slot> moveSources(LocalPlayer player, Move move) {
+        var inventory = player.getInventory();
+        if (emptyHotbarSlot(inventory) < 0 || InventoryUtils.findHotbar(inventory, move::matches) >= 0) return List.of();
+        return InventoryActions.stored(player, move::matches);
+    }
+
+    private static int emptyHotbarSlot(Inventory inventory) {
+        return InventoryUtils.findHotbar(inventory, ItemStack::isEmpty);
     }
 
     private static boolean usable(ItemStack stack) {
@@ -305,7 +351,7 @@ public final class DiveMaceModule extends Module {
             if (player.getY() - target.getY() < height.get()) state = State.CLIMB;
             return;
         }
-        if (velocity.y > -MIN_DIVE_SPEED || player.fallDistance < MIN_FALL || clickMode() && !quiet(player)) return;
+        if (velocity.y > -MIN_DIVE_SPEED || player.fallDistance < MIN_FALL) return;
         wantsRocket = false;
         if (swapChest(client)) {
             state = State.STRIKE;
@@ -428,18 +474,18 @@ public final class DiveMaceModule extends Module {
     private boolean swapChest(Minecraft client) {
         if (busy(client)) return false;
         var player = client.player;
-        var inventory = player.getInventory();
         boolean wearingElytra = player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
-        int slot = InventoryUtils.findHotbar(inventory, wearingElytra ? DiveMaceModule::chestplate : DiveMaceModule::usable);
+        int slot = chestSlot(player);
         if (slot < 0) return false;
-        if (clickMode() && slot != inventory.getSelectedSlot() && quiet(player) && player.containerMenu == player.inventoryMenu) {
-            client.gameMode.handleContainerInput(player.inventoryMenu.containerId, CHEST_MENU_SLOT, slot, ContainerInput.SWAP, player);
-        } else if (!useChest(client, slot)) {
-            return false;
-        }
+        if (!useChest(client, slot)) return false;
         swapped = !swapped;
         if (!wearingElytra) glideReadyTick = ticks + EQUIP_SETTLE_TICKS;
         return true;
+    }
+
+    private static int chestSlot(LocalPlayer player) {
+        boolean wearingElytra = player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
+        return InventoryUtils.findHotbar(player.getInventory(), wearingElytra ? DiveMaceModule::chestplate : DiveMaceModule::usable);
     }
 
     private boolean useChest(Minecraft client, int slot) {
@@ -447,16 +493,6 @@ public final class DiveMaceModule extends Module {
         AttributeSwap.swap(client, slot);
         restoreTick = Math.max(restoreTick, ticks + 1);
         return ItemUse.useHeld(client, InteractionHand.MAIN_HAND);
-    }
-
-    private boolean clickMode() {
-        return swapMode.get().equals("Click");
-    }
-
-    private static boolean quiet(LocalPlayer player) {
-        var sent = ((LocalPlayerInputAccess) player).paradox$lastSentInput();
-        return !player.isSprinting() && !player.isShiftKeyDown() && !sent.shift()
-                && !sent.forward() && !sent.backward() && !sent.left() && !sent.right();
     }
 
     private static boolean hasRockets(LocalPlayer player) {
@@ -502,7 +538,7 @@ public final class DiveMaceModule extends Module {
 
     private Input prepareInput(Minecraft client, Input input) {
         var player = client.player;
-        if (isEnabled() && player != null && clickMode() && (state == State.DIVE || state == State.STRIKE || state == State.RECOVER)) {
+        if (isEnabled() && player != null && move != null) {
             return new Input(false, false, false, false, false, false, false);
         }
         if (!isEnabled() || state != State.TAKEOFF && !rescue || player == null || player.isFallFlying()) return input;

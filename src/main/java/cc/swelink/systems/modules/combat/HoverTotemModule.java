@@ -4,6 +4,7 @@ import cc.swelink.utils.time.GameTime;
 import cc.swelink.mixin.AbstractContainerScreenInvoker;
 import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.IntSetting;
+import cc.swelink.settings.MillisecondsSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.player.SlotSelection;
@@ -26,7 +27,7 @@ public final class HoverTotemModule extends Module {
             return value == 0 ? "Off" : Integer.toString(value);
         }
     }.bounded());
-    private final IntSetting delay = addSetting(new IntSetting("Delay (ms)", 100, 0, 1000));
+    private final MillisecondsSetting delay = addSetting(new MillisecondsSetting("Delay", 100, 0, 1000));
     private AbstractContainerScreen<?> hoverScreen;
     private Slot hoverSlot;
     private int hoverDestination = -1;

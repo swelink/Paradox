@@ -1,7 +1,7 @@
 package cc.swelink.mixin;
 
 import cc.swelink.Paradox;
-import cc.swelink.systems.modules.combat.autototem.AutoTotemModule;
+import cc.swelink.utils.player.InventoryActions;
 import cc.swelink.systems.modules.render.FreecamModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -16,7 +16,7 @@ public abstract class MouseHandlerFreecamMixin {
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void paradox$freecamScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
         var client = Minecraft.getInstance();
-        if (Paradox.MODULES.get(AutoTotemModule.class).silentBusy()) {
+        if (InventoryActions.silentBusy()) {
             ci.cancel();
             return;
         }
@@ -28,11 +28,11 @@ public abstract class MouseHandlerFreecamMixin {
 
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
     private void paradox$autoTotemLock(long window, double x, double y, double deltaX, double deltaY, CallbackInfo ci) {
-        if (Paradox.MODULES.get(AutoTotemModule.class).locksMouse()) ci.cancel();
+        if (InventoryActions.locksMouse()) ci.cancel();
     }
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void paradox$silentInventoryButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-        if (action != 0 && Paradox.MODULES.get(AutoTotemModule.class).silentBusy()) ci.cancel();
+        if (action != 0 && InventoryActions.silentBusy()) ci.cancel();
     }
 }

@@ -10,37 +10,32 @@ public final class AccentSettings {
     private static final String THEME = "Theme";
     private static final String CUSTOM = "Custom";
     private static final String GRADIENT = "Gradient";
+    private static final String FADE = "Fade";
 
-    private final ModeSetting mode = new ModeSetting("Color", THEME, THEME, CUSTOM, GRADIENT);
+    private final ModeSetting mode;
     private final ColorSetting colors = new ColorSetting("Colors", Theme.PARADOX.primary, Theme.PARADOX.secondary);
-    private final boolean twoTone;
 
     public AccentSettings(Consumer<Setting<?>> register) {
         this(register, false);
     }
 
     public AccentSettings(Consumer<Setting<?>> register, boolean twoTone) {
-        this.twoTone = twoTone;
+        mode = new ModeSetting("Color", THEME, THEME, CUSTOM, twoTone ? GRADIENT : FADE);
         register.accept(mode);
         register.accept(colors);
-        colors.visibleWhen(() -> is(CUSTOM) || is(GRADIENT));
-        colors.dualWhen(() -> !is(CUSTOM) || twoTone);
+        colors.visibleWhen(() -> !is(THEME));
+        colors.dualWhen(() -> !is(CUSTOM));
     }
 
     public int primary() {
-        if (is(CUSTOM)) return colors.color(0);
-        if (is(GRADIENT)) return animated(0);
+        if (is(CUSTOM) || is(GRADIENT)) return colors.color(0);
+        if (is(FADE)) return ThemeColors.wave(colors.color(0), colors.color(1), 0, ThemeColors.wavePhase());
         return ThemeColors.primary();
     }
 
     public int secondary() {
-        if (is(CUSTOM)) return twoTone ? colors.color(1) : colors.color(0);
-        if (is(GRADIENT)) return twoTone ? animated((float) Math.PI) : primary();
-        return ThemeColors.secondary();
-    }
-
-    private int animated(float offset) {
-        return ThemeColors.wave(colors.color(0), colors.color(1), 0, ThemeColors.wavePhase() + offset);
+        if (is(GRADIENT)) return colors.color(1);
+        return is(THEME) ? ThemeColors.secondary() : primary();
     }
 
     private boolean is(String choice) {

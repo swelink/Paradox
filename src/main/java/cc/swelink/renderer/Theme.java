@@ -1,13 +1,11 @@
 package cc.swelink.renderer;
 
 public enum Theme {
-    PARADOX("Paradox", 0xFFA996F5, 0xFF4B3FD1),
-    HAUNT("Haunt", 0xFFFF7518, 0xFFB8420F),
-    COFFEE("Coffee", 0xFFC69263, 0xFF8B5A3C),
-    SAKURA("Sakura", 0xFFFF6FA8, 0xFFFFFFFF),
-    GOON("Goon", 0xFFFFFFFF, 0xFFFFF3C4),
-    CANDY("Candy", 0xFFFF2D95, 0xFFFF6A13),
-    FROST("Frost", 0xFF7DD3FC, 0xFF1D4ED8);
+    PARADOX("Paradox", 0xFF720000, 0xFF000355),
+    CANDY("Candy", 0xFFD60700, 0xFF7A0400),
+    FROST("Frost", 0xFF3E7CB1, 0xFF1B3A6B),
+    AMETHYST("Amethyst", 0xFF6B4FA8, 0xFF35245E),
+    EMERALD("Emerald", 0xFF1F7A54, 0xFF0C3B2A);
 
     private static final int BASE = 0xFF101010;
     private static final int TEXT = 0xFFF2F1F5;

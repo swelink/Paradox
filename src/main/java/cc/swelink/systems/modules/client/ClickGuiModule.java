@@ -149,17 +149,24 @@ public class ClickGuiModule extends Module {
     }
 
     public int primary() {
-        if (gradient()) return ThemeColors.wave(colors.color(0), colors.color(1), 0, ThemeColors.wavePhase());
-        return custom() ? colors.color(0) : theme().primary;
+        return fades() ? ThemeColors.wave(color(0), color(1), 0, ThemeColors.wavePhase()) : color(0);
     }
 
     public int secondary() {
-        if (gradient()) return ThemeColors.wave(colors.color(0), colors.color(1), 0, ThemeColors.wavePhase() + (float) Math.PI);
-        return custom() ? colors.color(1) : theme().secondary;
+        return fades() ? ThemeColors.wave(color(0), color(1), 0, ThemeColors.wavePhase() + (float) Math.PI) : color(1);
     }
 
     public int accentColor() {
         return primary();
+    }
+
+    private int color(int index) {
+        if (custom() || gradient()) return colors.color(index);
+        return index == 0 ? theme().primary : theme().secondary;
+    }
+
+    private boolean fades() {
+        return gradient() || !custom() && theme() == Theme.PARADOX;
     }
 
     private boolean custom() {

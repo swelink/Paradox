@@ -35,6 +35,9 @@ public final class TargetStrafeModule extends Module {
     private final BooleanSetting invisible = addSetting(new BooleanSetting("Invisible", false));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
     private static final int TRACK_WINDOW = 4;
+    private static final double ENTER_MARGIN = 0.3;
+    private static final double LEAVE_MARGIN = 1;
+    private static final double CONTACT_RADIUS = 0.9;
     private final Vec3[] history = new Vec3[2 * TRACK_WINDOW + 1];
     private final double[] driftX = new double[PushOrbitPlanner.horizon() + 1];
     private final double[] driftZ = new double[PushOrbitPlanner.horizon() + 1];
@@ -42,6 +45,7 @@ public final class TargetStrafeModule extends Module {
     private int trackedTick;
     private int trackedCount;
     private int direction = 1;
+    private Player orbitTarget;
     private int plannedTick = Integer.MIN_VALUE;
     private int plannedX;
     private int plannedZ;
@@ -63,13 +67,20 @@ public final class TargetStrafeModule extends Module {
                 || player.onClimbable() || input.shift() || !Gameplay.focused(client)
                 || input.forward() == input.backward() && input.left() == input.right()) return null;
         var target = Paradox.MODULES.get(KillauraModule.class).target(client);
-        if (target == null) return null;
+        if (target == null) {
+            orbitTarget = null;
+            return null;
+        }
         track(player, target);
         if (input.left() != input.right()) direction = input.left() ? 1 : -1;
         double x = target.getX() - player.getX();
         double z = target.getZ() - player.getZ();
         double radius = Math.hypot(x, z);
         if (radius < 0.001) return null;
+        double margin = target == orbitTarget ? LEAVE_MARGIN : ENTER_MARGIN;
+        double reach = Math.max(distance.get() / 10.0, optimalSpeed.get() ? CONTACT_RADIUS : 0);
+        orbitTarget = radius <= reach + margin ? target : null;
+        if (orbitTarget == null) return null;
         steeringPlayer = player;
         steeringTarget = target;
         var speed = Paradox.MODULES.get(SpeedModule.class);
@@ -194,6 +205,7 @@ public final class TargetStrafeModule extends Module {
     @Override
     protected void onDisable() {
         direction = 1;
+        orbitTarget = null;
         plannedTick = Integer.MIN_VALUE;
         trackedTarget = null;
         steeringPlayer = null;

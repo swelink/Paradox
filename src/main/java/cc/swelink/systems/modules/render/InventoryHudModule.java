@@ -8,10 +8,12 @@ import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.AccentWave;
+import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -37,6 +39,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
     private static final float ICON_SIZE = UiTokens.PANEL_HEADER_ICON;
     private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
     private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.2f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
@@ -71,6 +74,7 @@ public final class InventoryHudModule extends Module implements PlacedHudElement
             try (var renderer = new Renderer2D(graphics)) {
                 int edges = placement.touchedEdges();
                 HudPopAnimation.reveal(renderer, animation, reveal, x, y, WIDTH, HEIGHT, edges);
+                if (shadow.get()) BlurRenderer.shadow(renderer, x, y, WIDTH, HEIGHT, RADIUS);
                 renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, WIDTH, HEIGHT, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT,
                         ClickGuiStyle.bodyFill(), edges);
                 renderer.textures.icon(Paradox.id("icons/hud/inventory.png"), x + PADDING,

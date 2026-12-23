@@ -35,6 +35,7 @@ public final class BrandModule extends Module implements PlacedHudElement {
     private final BooleanSetting fps = addSetting(new BooleanSetting("FPS", true));
     private final BooleanSetting ping = addSetting(new BooleanSetting("Ping", true));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0, 0, false).withCenterSnap();
     private final HudPopAnimation enablePop = new HudPopAnimation(animation);
@@ -131,7 +132,7 @@ public final class BrandModule extends Module implements PlacedHudElement {
         float x = placement.x();
         float y = placement.y();
         enablePop.apply(renderer, x, y, width, HEIGHT, placement.touchedEdges());
-        HudSegments.background(renderer, x, y, width, placement.touchedEdges());
+        HudSegments.background(renderer, x, y, width, placement.touchedEdges(), shadow.get());
         float cursor = drawLogo(renderer, x, y);
         if (fps.get()) cursor = drawFps(renderer, cursor - HudSegments.OVERLAP, y);
         if (ping.get()) cursor = drawPing(renderer, cursor - HudSegments.OVERLAP, y);

@@ -44,7 +44,7 @@ public final class HudSegments {
         return renderer.text.topInBox(y, HEIGHT, FONT_SIZE);
     }
 
-    public static void background(Renderer2D renderer, float x, float y, float width, int edges) {
+    public static void background(Renderer2D renderer, float x, float y, float width, int edges, boolean shadow) {
         boolean top = (edges & BlurRenderer.TOP) != 0;
         boolean bottom = (edges & BlurRenderer.BOTTOM) != 0;
         boolean left = (edges & BlurRenderer.LEFT) != 0;
@@ -54,7 +54,7 @@ public final class HudSegments {
                 top || right ? 0 : RADIUS,
                 bottom || right ? 0 : RADIUS,
                 bottom || left ? 0 : RADIUS};
-        BlurRenderer.shadow(renderer, x, y, width, HEIGHT, RADIUS);
+        if (shadow) BlurRenderer.shadow(renderer, x, y, width, HEIGHT, RADIUS);
         renderer.blur.frostedGlassShape(renderer, x, y, width, HEIGHT, ThemeColors.hudPanel(), corners, new float[4], 0);
     }
 }

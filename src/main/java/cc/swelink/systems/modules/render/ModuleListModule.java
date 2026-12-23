@@ -52,6 +52,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     private final BooleanSetting accentBar = addSetting(new BooleanSetting("Accent bar", true));
     private final BooleanSetting border = addSetting(new BooleanSetting("Border", false));
     private final AccentSettings colors = new AccentSettings(this::addSetting, true);
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0, false);
     private final FrameClock clock = new FrameClock();
@@ -61,6 +62,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
 
     public ModuleListModule() {
         super("ModuleList", "Lists enabled modules", Category.RENDER);
+        shadow.visibleWhen(background::get);
     }
 
     @Override
@@ -229,7 +231,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             for (int i = count; i < total; i++) drawOrder.add(i);
             for (int i = 0; i < count; i++) if (visibleRows.get(i).amount() < 0.999f) drawOrder.add(i);
             for (int i = 0; i < count; i++) if (visibleRows.get(i).amount() >= 0.999f) drawOrder.add(i);
-            if (background.get()) {
+            if (background.get() && shadow.get()) {
                 var shadows = new ArrayList<SdfPipeline.ShadowBox>(total);
                 for (var visible : visibleRows) {
                     shadows.add(new SdfPipeline.ShadowBox(visible.shownLeft(), visible.top(), visible.shownRight() - visible.shownLeft(),

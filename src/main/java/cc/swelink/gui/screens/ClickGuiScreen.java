@@ -435,7 +435,7 @@ public class ClickGuiScreen extends Screen {
         float baseOpacity = renderer.opacity();
         renderer.opacity(baseOpacity * reveal);
         try {
-            renderer.sdf.shadow(x, y + 4 * (1 - reveal), width, height, ClickGuiStyle.CARD_RADIUS - 2);
+            if (ThemeColors.shadows()) renderer.sdf.shadow(x, y + 4 * (1 - reveal), width, height, ClickGuiStyle.CARD_RADIUS - 2);
             renderer.sdf.roundedRect(x, y + 4 * (1 - reveal), width, height, ClickGuiStyle.CARD_RADIUS - 2, ClickGuiStyle.raised());
             renderer.text.drawWrapped(text, x + DESCRIPTION_PAD, y + 4 * (1 - reveal) + textOffset, DESCRIPTION_FONT,
                     DESCRIPTION_WIDTH - DESCRIPTION_PAD * 2, textColor());
@@ -451,7 +451,7 @@ public class ClickGuiScreen extends Screen {
         float height = HEADER_HEIGHT + body;
         float baseOpacity = renderer.opacity();
         try {
-            renderer.sdf.shadow(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS);
+            if (ThemeColors.shadows()) renderer.sdf.shadow(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS);
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
                 renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.bodyFill());
                 renderer.sdf.clippedRoundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.headerFill(),

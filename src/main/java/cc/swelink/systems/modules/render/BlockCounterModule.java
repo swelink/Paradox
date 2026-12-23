@@ -1,6 +1,7 @@
 package cc.swelink.systems.modules.render;
 
 import cc.swelink.Paradox;
+import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.Glass;
@@ -10,6 +11,7 @@ import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiTokens;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -32,6 +34,7 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
     private static final float ITEM_SIZE = 16;
     private static final float ITEM_INSET = (HEIGHT - ITEM_SIZE) / 2;
     private static final float TEXT_GAP = 6;
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0.5f, 0.65f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
@@ -109,6 +112,7 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
             float x = placement.x();
             float y = placement.y();
             HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, HEIGHT, placement.touchedEdges());
+            if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, HEIGHT, RADIUS);
             renderer.blur.frostedGlass(renderer, Glass.HUD, x, y, width, HEIGHT, RADIUS, ThemeColors.hudPanel());
             digits.draw(renderer, x + textX, renderer.text.topInBox(y, HEIGHT, FONT_SIZE), (glyphX, glyphY) -> ThemeColors.text());
             drawBlock(client, renderer, x + ITEM_INSET, y + ITEM_INSET);

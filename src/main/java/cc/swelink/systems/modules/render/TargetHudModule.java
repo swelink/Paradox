@@ -6,6 +6,7 @@ import cc.swelink.settings.ModeSetting;
 import cc.swelink.utils.combat.Targets;
 import cc.swelink.renderer.AccentSettings;
 import cc.swelink.gui.screens.ClickGuiStyle;
+import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.DigitAnimation;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
@@ -13,6 +14,7 @@ import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.SecondsSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -56,6 +58,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
     };
     private final SecondsSetting holdTime = addSetting(new SecondsSetting("Hold time", 10, 50));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private AbstractClientPlayer heldTarget;
     private long lastSeen;
@@ -188,6 +191,7 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
                          float trailingHealth, float damageAge, int edges, DigitAnimation healthDigits, float delta) {
         String name = player.getName().getString();
         float radius = UiTokens.RADIUS_HUD;
+        if (shadow.get()) BlurRenderer.shadow(renderer, 0, 0, width, HEIGHT, radius);
         renderer.blur.frostedGlass(renderer, Glass.HUD, 0, 0, width, HEIGHT, radius, ThemeColors.hudPanel(),
                 HEAD_PANEL_WIDTH, ClickGuiStyle.bodyFill(), edges);
         float hurt = 1 - FrameClock.smoothStep(Math.clamp(damageAge / DAMAGE_DURATION, 0, 1));

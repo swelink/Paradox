@@ -4,6 +4,7 @@ import cc.swelink.Paradox;
 import cc.swelink.gui.screens.ClickGuiStyle;
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.renderer.AccentWave;
+import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.FrameClock;
 import cc.swelink.renderer.HudPopAnimation;
@@ -11,6 +12,7 @@ import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -43,6 +45,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
     private static final float MAX_BIND_WIDTH = 90;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
     private static final float RADIUS = UiTokens.RADIUS_HUD;
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.6f, false).withCenterSnap();
     private final SpringAnimation visibility = new SpringAnimation();
@@ -121,6 +124,7 @@ public final class KeybindHudModule extends Module implements PlacedHudElement {
             float y = placement.y();
             int edges = placement.touchedEdges();
             HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, height, edges);
+            if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, height, RADIUS);
             renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, RADIUS, ThemeColors.hudPanel(), HEADER_HEIGHT, ClickGuiStyle.bodyFill(),
                     edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {

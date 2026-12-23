@@ -9,6 +9,7 @@ import cc.swelink.renderer.HudSegments;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
+import cc.swelink.settings.BooleanSetting;
 import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.hud.PlacedHudElement;
 import cc.swelink.systems.modules.Category;
@@ -26,6 +27,7 @@ public final class PositionModule extends Module implements PlacedHudElement {
     private static final float HEIGHT = HudSegments.HEIGHT;
     private static final float NEEDLE_ANGLE = (float) Math.toRadians(45);
     private final AccentSettings colors = new AccentSettings(this::addSetting);
+    private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0, 1, false).withCenterSnap();
     private final HudPopAnimation enablePop = new HudPopAnimation(animation);
@@ -93,7 +95,7 @@ public final class PositionModule extends Module implements PlacedHudElement {
         float x = placement.x();
         float y = placement.y();
         enablePop.apply(renderer, x, y, width, HEIGHT, placement.touchedEdges());
-        HudSegments.background(renderer, x, y, width, placement.touchedEdges());
+        HudSegments.background(renderer, x, y, width, placement.touchedEdges(), shadow.get());
         drawCompass(client, renderer, HudSegments.iconX(x), HudSegments.iconY(y));
         digits.draw(renderer, HudSegments.contentX(x), HudSegments.contentY(renderer, y), (glyphX, glyphY) -> ThemeColors.text());
     }

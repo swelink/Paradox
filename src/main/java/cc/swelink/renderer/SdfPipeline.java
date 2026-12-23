@@ -218,7 +218,7 @@ public final class SdfPipeline {
     }
 
     public void shadow(float x, float y, float width, float height, float radius) {
-        if (!ThemeColors.shadows() || !Renderer2D.drawable(x, y, width, height)) return;
+        if (!Renderer2D.drawable(x, y, width, height)) return;
         float left = x - SHADOW_REACH;
         float top = y - SHADOW_REACH;
         float right = x + width + SHADOW_REACH;
@@ -240,7 +240,7 @@ public final class SdfPipeline {
     }
 
     public void shadows(List<ShadowBox> boxes) {
-        if (!ThemeColors.shadows() || boxes.isEmpty()) return;
+        if (boxes.isEmpty()) return;
         float left = Float.MAX_VALUE;
         float top = Float.MAX_VALUE;
         float right = -Float.MAX_VALUE;

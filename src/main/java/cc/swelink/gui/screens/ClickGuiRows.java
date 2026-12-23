@@ -197,22 +197,23 @@ final class ClickGuiRows {
         List<Row> rows = new ArrayList<>();
         List<Row> group = new ArrayList<>();
         Map<Setting<?>, Float> revealed = revealedVisibility(module);
+        float separator = 0;
         for (Setting<?> setting : module.settings()) {
             Float shown = revealed.get(setting);
             if (shown == null) continue;
             float visibility = shown;
             if (setting instanceof ColorSetting color) {
-                appendSettingsGroup(rows, group, module);
+                separator = appendSettingsGroup(rows, group, module, separator);
                 group.clear();
                 group.add(new Row(module, setting, visibility));
                 float reveal = animations.setting(color).dropdown * visibility;
                 if (reveal > 0) group.add(new Row(module, setting, reveal, 0, 0, false, null, true));
-                appendSettingsGroup(rows, group, module);
+                separator = appendSettingsGroup(rows, group, module, separator);
                 group.clear();
             } else if (chips(setting)) {
                 group.add(new Row(module, setting, visibility).sized(Chips.ROW_HEIGHT));
             } else if (setting instanceof ChoiceSetting mode) {
-                appendSettingsGroup(rows, group, module);
+                separator = appendSettingsGroup(rows, group, module, separator);
                 group.clear();
                 group.add(new Row(module, setting, visibility).sized(MODE_LABEL + SETTING_ROW_HEIGHT));
                 float remaining = mode.choices().size() * SETTING_ROW_HEIGHT * animations.setting(setting).dropdown * visibility;
@@ -221,27 +222,31 @@ final class ClickGuiRows {
                     if (reveal > 0) group.add(new Row(module, setting, reveal, 0, 0, false, choice, false));
                     remaining -= SETTING_ROW_HEIGHT;
                 }
-                appendSettingsGroup(rows, group, module);
+                separator = appendSettingsGroup(rows, group, module, separator);
                 group.clear();
             } else {
                 group.add(new Row(module, setting, visibility));
             }
         }
-        appendSettingsGroup(rows, group, module);
+        appendSettingsGroup(rows, group, module, separator);
         return rows;
     }
 
-    private static void appendSettingsGroup(List<Row> rows, List<Row> group, Module module) {
-        if (group.isEmpty()) return;
+    private float appendSettingsGroup(List<Row> rows, List<Row> group, Module module, float separator) {
+        if (group.isEmpty()) return separator;
         float height = 0;
-        for (Row row : group) height += row.height();
+        float visibility = 0;
+        for (Row row : group) {
+            height += row.height();
+            visibility = Math.max(visibility, row.amount());
+        }
+        boolean boxed = boxed(group.getFirst().setting());
         if (!rows.isEmpty()) {
-            float visibility = 0;
-            for (Row row : group) visibility = Math.max(visibility, row.amount());
             float previous = 0;
             for (Row row : rows) {
                 if (!row.spacer()) previous = Math.max(previous, row.amount());
             }
+            if (!boxed) previous = Math.min(previous, separator);
             float spacing = SETTINGS_SPACING * Math.min(visibility, previous);
             float gap = Math.min(SETTINGS_SPACING * previous, height + spacing);
             float trim = gap - spacing;
@@ -261,5 +266,10 @@ final class ClickGuiRows {
             rows.add(row.copy(row.amount(), offset, height));
             offset += row.height();
         }
+        return boxed ? Math.max(separator, visibility) : separator * (1 - visibility);
+    }
+
+    private boolean boxed(Setting<?> setting) {
+        return setting instanceof ColorSetting || setting instanceof ChoiceSetting && !chips(setting);
     }
 }

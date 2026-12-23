@@ -99,23 +99,15 @@ final class PanelBackground {
 
     private static void drawModuleFill(Renderer2D renderer, Panel panel, float shapeTop, float shapeHeight, float top,
                                        float bottom, float rowTop, float rowHeight, ModuleAnimation animation) {
-        if (animation.ripples.isEmpty()) {
-            fillStrip(renderer, panel, shapeTop, shapeHeight, top, bottom, moduleFill(animation.fillOn));
-            return;
-        }
+        fillStrip(renderer, panel, shapeTop, shapeHeight, top, bottom, moduleFill(animation.fillOn));
+        if (animation.ripples.isEmpty()) return;
         float left = panel.x;
         float right = panel.x + PANEL_WIDTH;
         try (var shape = renderer.clips.pushRounded(panel.x, shapeTop, PANEL_WIDTH, shapeHeight, PANEL_RADIUS)) {
-            boolean base = true;
             for (ModuleAnimation.Ripple ripple : animation.ripples) {
                 float originX = panel.x + PANEL_WIDTH * ripple.x;
                 float originY = rowTop + rowHeight * ripple.y;
                 float radius = rippleRadius(panel, ripple, originX, originY, top, bottom, rowTop, rowHeight);
-                if (base) {
-                    renderer.sdf.clippedCutout(originX - radius, originY - radius, radius * 2, radius * 2, radius,
-                            moduleFill(animation.fillOn), left, top, right, bottom);
-                    base = false;
-                }
                 rippleCircle(renderer, originX, originY, radius, moduleFill(ripple.on), left, top, right, bottom);
             }
         }

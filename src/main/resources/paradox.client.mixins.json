@@ -85,6 +85,7 @@
     "MouseHandlerAccessor",
     "GuiModuleListMixin",
     "GuiKeepClickGuiMixin",
+    "PacketListenerClickGuiMixin",
     "FramerateLimitTrackerClickGuiMixin",
     "HudEffectsMixin",
     "GameRendererBlockHighlightMixin",

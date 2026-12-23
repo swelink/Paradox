@@ -22,13 +22,11 @@ final class SettingAnimation {
     final SpringAnimation enabledMotion;
     final SpringAnimation fractionMotion;
     final SpringAnimation chipMotion = new SpringAnimation(-1);
-    final SpringAnimation grabMotion = new SpringAnimation();
     float sliderTarget;
     float dropdown;
     float visibility;
     float enabled;
     float fraction;
-    float grab;
     float hover;
     float pulse;
     float hue;

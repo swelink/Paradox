@@ -44,7 +44,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -145,6 +147,7 @@ public class ClickGuiScreen extends Screen {
     private SettingInputs inputs;
     private SearchIsland search;
     private Screen returnTo;
+    private Screen hosted;
     private Screen cleanViewBackground;
     private float deltaTime;
     private boolean open;
@@ -315,9 +318,8 @@ public class ClickGuiScreen extends Screen {
         float x = guiMouseX(mouseX);
         float y = guiMouseY(mouseY);
         if (draggedPanel != null) {
-            draggedPanel.targetX = x - dragX;
-            draggedPanel.targetY = y - dragY;
-            clampPanel(draggedPanel);
+            var window = minecraft.getWindow();
+            dragPanel(guiMouseX(minecraft.mouseHandler.getScaledXPos(window)), guiMouseY(minecraft.mouseHandler.getScaledYPos(window)));
         }
 
         Panel hoveredPanel = searchVisible() && search.contains(x, y) ? null : panelAt(x, y);
@@ -396,9 +398,7 @@ public class ClickGuiScreen extends Screen {
 
     public void openHudEditor() {
         closeThen(() -> {
-            Screen back = returnTo;
-            returnTo = null;
-            minecraft.gui.setScreen(new HudEditorScreen(manager, accent, back, true));
+            minecraft.gui.setScreen(new HudEditorScreen(manager, accent, takeReturn(), true));
         });
     }
 
@@ -435,6 +435,7 @@ public class ClickGuiScreen extends Screen {
         float baseOpacity = renderer.opacity();
         renderer.opacity(baseOpacity * reveal);
         try {
+            renderer.sdf.shadow(x, y + 4 * (1 - reveal), width, height, ClickGuiStyle.CARD_RADIUS - 2);
             renderer.sdf.roundedRect(x, y + 4 * (1 - reveal), width, height, ClickGuiStyle.CARD_RADIUS - 2, ClickGuiStyle.raised());
             renderer.text.drawWrapped(text, x + DESCRIPTION_PAD, y + 4 * (1 - reveal) + textOffset, DESCRIPTION_FONT,
                     DESCRIPTION_WIDTH - DESCRIPTION_PAD * 2, textColor());
@@ -450,6 +451,7 @@ public class ClickGuiScreen extends Screen {
         float height = HEADER_HEIGHT + body;
         float baseOpacity = renderer.opacity();
         try {
+            renderer.sdf.shadow(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS);
             if (panel.category == Category.CONFIG || rows.isEmpty()) {
                 renderer.sdf.roundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.bodyFill());
                 renderer.sdf.clippedRoundedRect(panel.x, top, PANEL_WIDTH, height, PANEL_RADIUS, ClickGuiStyle.headerFill(),
@@ -661,7 +663,7 @@ public class ClickGuiScreen extends Screen {
             if (fill > 0) renderer.sdf.roundedRect(left, trackY - half, fill, SLIDER_TRACK, half,
                     mix(ClickGuiStyle.SLIDER_BACK, primary, SLIDER_FILL_STRENGTH));
             float knobX = Math.clamp(left + fill, left + SLIDER_KNOB, right - SLIDER_KNOB);
-            renderer.sdf.circle(knobX, trackY, SLIDER_KNOB + animation.grab, primary);
+            renderer.sdf.circle(knobX, trackY, SLIDER_KNOB, primary);
         }
     }
 
@@ -903,9 +905,7 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (draggedPanel != null) {
-            draggedPanel.targetX = x - dragX;
-            draggedPanel.targetY = y - dragY;
-            clampPanel(draggedPanel);
+            dragPanel(x, y);
             return true;
         }
         if (scrolledPanel != null) {
@@ -920,6 +920,12 @@ public class ClickGuiScreen extends Screen {
         float scroll = scrollbarScroll(y, scrollGrab, scrolledPanel.y, bodyHeight(scrolledPanel, rows),
                 layout.contentHeight(scrolledPanel, rows));
         scrolledPanel.scrolling.set(scroll, maxScroll(scrolledPanel, rows));
+    }
+
+    private void dragPanel(float x, float y) {
+        draggedPanel.targetX = x - dragX;
+        draggedPanel.targetY = y - dragY;
+        clampPanel(draggedPanel);
     }
 
     private void clampPanel(Panel panel) {
@@ -1053,7 +1059,6 @@ public class ClickGuiScreen extends Screen {
         if (setting instanceof SliderSetting slider) {
             float target = draggedSlider == slider ? state.sliderTarget : slider.fraction();
             state.fraction = state.fractionMotion.update(target, draggedSlider == slider ? 32 : 26, deltaTime);
-            state.grab = Math.clamp(animate(state.grabMotion, draggedSlider == slider ? 1 : 0, 24), 0, 1);
         }
         if (setting instanceof ColorSetting color) {
             state.hue = animate(state.hueMotion, color.hue(), 24);
@@ -1147,6 +1152,49 @@ public class ClickGuiScreen extends Screen {
         returnTo = screen;
     }
 
+    public static Screen under(Screen screen) {
+        return screen instanceof ClickGuiScreen gui ? gui.returnTo : screen;
+    }
+
+    public static boolean keepsBehind(Screen old, Screen next) {
+        Screen behind = next instanceof HudEditorScreen editor ? editor.returnTo() : next instanceof ClickGuiScreen ? under(next) : null;
+        return old == behind && !(old instanceof AbstractContainerScreen<?>);
+    }
+
+    public Screen hosted() {
+        return hosted;
+    }
+
+    public void host(Screen next) {
+        if (next == null && (hosted == null && !ClickGuiModule.loading(returnTo) || hosted instanceof DeathScreen && dead())) return;
+        dropBehind();
+        if (next != null) next.init(width, height);
+        hosted = next;
+        returnTo = next;
+        cleanViewBackground = next;
+    }
+
+    private void dropBehind() {
+        Screen dropped = takeReturn();
+        if (dropped != null) dropped.removed();
+    }
+
+    private boolean dead() {
+        return minecraft.player != null && minecraft.player.isDeadOrDying();
+    }
+
+    private Screen takeReturn() {
+        Screen back = returnTo;
+        returnTo = null;
+        hosted = null;
+        return back;
+    }
+
+    private void tickUnder() {
+        if (hosted instanceof DeathScreen && !dead()) host(null);
+        if (hosted != null || returnTo != null && !(returnTo instanceof AbstractContainerScreen<?>)) returnTo.tick();
+    }
+
     private void releaseDrags() {
         draggedPanel = null;
         scrolledPanel = null;
@@ -1182,14 +1230,14 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        tickUnder();
         if (!closing || windowPop.value() > CLOSED) return;
         Runnable action = afterClose;
         afterClose = null;
         if (action != null) {
             action.run();
         } else if (minecraft.gui.screen() == this) {
-            minecraft.gui.setScreen(returnTo);
-            returnTo = null;
+            minecraft.gui.setScreen(takeReturn());
         }
     }
 
@@ -1201,6 +1249,7 @@ public class ClickGuiScreen extends Screen {
         capturedBindKey = -1;
         configPanel.unfocus();
         releaseDrags();
+        dropBehind();
         if (!detached) resetClosed();
         super.removed();
     }

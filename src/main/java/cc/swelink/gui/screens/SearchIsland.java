@@ -127,6 +127,7 @@ final class SearchIsland {
         x = (screenWidth - currentWidth) / 2;
         y = screenHeight - BOTTOM_MARGIN - HEIGHT;
 
+        renderer.sdf.shadow(x, y, currentWidth, HEIGHT, RADIUS);
         renderer.sdf.roundedRect(x, y, currentWidth, HEIGHT, RADIUS, ClickGuiStyle.bodyFill());
 
         float centerY = y + HEIGHT / 2;

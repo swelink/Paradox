@@ -19,7 +19,7 @@ public final class Gameplay {
 
     public static Screen screen(Minecraft client) {
         var screen = client.gui.screen();
-        return screen instanceof ClickGuiScreen ? null : screen;
+        return screen instanceof ClickGuiScreen gui ? gui.hosted() : screen;
     }
 
     public static boolean canAct(Minecraft client) {

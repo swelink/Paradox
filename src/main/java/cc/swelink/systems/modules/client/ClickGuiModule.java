@@ -55,8 +55,6 @@ public class ClickGuiModule extends Module {
     private final ClickGuiScreen screen;
     private final ModuleManager manager;
     private boolean returning;
-    private boolean reopenAfterLoading;
-    private boolean restoring;
 
     public ClickGuiModule(ModuleManager manager) {
         super("ClickGUI", "Click the gui", Category.CLIENT);
@@ -80,6 +78,7 @@ public class ClickGuiModule extends Module {
     public void openHudEditor() {
         var gui = Minecraft.getInstance().gui;
         var current = gui.screen();
+        if (loading(ClickGuiScreen.under(current))) return;
         if (current == screen) {
             screen.openHudEditor();
         } else if (!(current instanceof HudEditorScreen)) {
@@ -102,39 +101,25 @@ public class ClickGuiModule extends Module {
             screen.returnTo(editor.returnTo());
             screen.cleanViewBackground(editor.returnTo());
         } else if (current != screen) {
-            screen.returnTo(!restoring && restorable(current) ? current : null);
-            screen.cleanViewBackground(restoring ? null : current);
+            screen.returnTo(restorable(current) ? current : null);
+            screen.cleanViewBackground(current);
         }
         gui.setScreen(screen);
     }
 
     public boolean keepOpen(Screen current, Screen next) {
-        if (current == screen && screen.isOpen() && !screen.isClosing()) {
-            if (next == null) return true;
-            reopenAfterLoading = next instanceof LevelLoadingScreen;
-            return false;
-        }
-        if (!reopenAfterLoading || next == screen || next instanceof LevelLoadingScreen) return false;
-        reopenAfterLoading = false;
-        if (next != null || Minecraft.getInstance().player == null) return false;
-        reopenOverWorld();
+        if (current != screen || !screen.isOpen() || screen.isClosing() || next instanceof HudEditorScreen) return false;
+        if (next != screen) screen.host(next);
         return true;
     }
 
-    private void reopenOverWorld() {
-        restoring = true;
-        try {
-            if (isEnabled()) onEnable();
-            else setEnabled(true);
-        } finally {
-            restoring = false;
-        }
+    public boolean canOpenOver(Screen current) {
+        return !(current instanceof ChatScreen || current.getFocused() instanceof EditBox);
     }
 
-    public boolean canOpenOver(Screen current) {
-        return !(current instanceof ChatScreen || current instanceof LevelLoadingScreen || current instanceof ConnectScreen
-                || current instanceof ProgressScreen || current instanceof GenericMessageScreen
-                || current instanceof GenericWaitingScreen || current.getFocused() instanceof EditBox);
+    public static boolean loading(Screen current) {
+        return current instanceof LevelLoadingScreen || current instanceof ConnectScreen || current instanceof ProgressScreen
+                || current instanceof GenericMessageScreen || current instanceof GenericWaitingScreen;
     }
 
     private static boolean restorable(Screen current) {

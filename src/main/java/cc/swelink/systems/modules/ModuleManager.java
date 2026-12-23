@@ -90,6 +90,7 @@ import cc.swelink.systems.modules.render.TargetHudModule;
 import cc.swelink.systems.modules.render.AmbienceModule;
 import cc.swelink.systems.modules.render.BrutalModule;
 import cc.swelink.systems.modules.render.HitEffectsModule;
+import cc.swelink.systems.modules.render.ParticlesModule;
 import cc.swelink.systems.modules.render.PopChamsModule;
 import cc.swelink.systems.modules.render.PopEffectsModule;
 import cc.swelink.systems.modules.render.TrailModule;
@@ -240,6 +241,7 @@ public class ModuleManager {
         register(new PopEffectsModule());
         register(new PopChamsModule());
         register(new TrailModule());
+        register(new ParticlesModule());
         register(new BrutalModule());
         register(new AmbienceModule());
         register(new EffectsModule());

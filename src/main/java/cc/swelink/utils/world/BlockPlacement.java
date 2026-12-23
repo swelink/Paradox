@@ -22,6 +22,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class BlockPlacement {
     private static final double[] FACE_POINTS = {0, 0.35, -0.35};
@@ -122,11 +123,15 @@ public final class BlockPlacement {
     }
 
     public static Target find(Minecraft client, BlockPos pos, Item item, Vec3 eyes, boolean target) {
+        return find(client, pos, item, eyes, target, support -> true);
+    }
+
+    public static Target find(Minecraft client, BlockPos pos, Item item, Vec3 eyes, boolean target, Predicate<BlockPos> allowed) {
         double reach = client.player.blockInteractionRange();
         for (var direction : Direction.values()) {
             var support = pos.relative(direction);
             var state = client.level.getBlockState(support);
-            if (!supports(client, support, state)) continue;
+            if (!allowed.test(support) || !supports(client, support, state)) continue;
             var center = faceCenter(pos, direction);
             var axis = direction.getAxis();
             for (double first : FACE_POINTS) {

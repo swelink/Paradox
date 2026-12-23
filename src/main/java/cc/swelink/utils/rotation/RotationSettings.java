@@ -35,6 +35,10 @@ public final class RotationSettings {
         return speed;
     }
 
+    public Setting<String> modeSetting() {
+        return rotationMode;
+    }
+
     public boolean moveFixSetting(Setting<?> setting) {
         return correction.owns(setting);
     }

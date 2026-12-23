@@ -6,4 +6,9 @@ public final class NormalScaffold extends ScaffoldMode {
     public NormalScaffold(ScaffoldModule module) {
         super(module, "Normal");
     }
+
+    @Override
+    public float pitch(float yaw) {
+        return bridgePitch(yaw);
+    }
 }

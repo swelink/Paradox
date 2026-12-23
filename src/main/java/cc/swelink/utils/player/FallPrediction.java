@@ -17,6 +17,9 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class FallPrediction {
     public enum Kind {
         GROUND, LIQUID, VOID, UNKNOWN
@@ -45,16 +48,22 @@ public final class FallPrediction {
     }
 
     public static Result predict(ClientLevel level, LocalPlayer player, int maxTicks) {
+        return predict(level, player, maxTicks, Vec3.ZERO, EDGE_INSET, false);
+    }
+
+    public static Result predict(ClientLevel level, LocalPlayer player, int maxTicks, Vec3 push, double inset, boolean walls) {
         var position = player.position();
         var velocity = player.getDeltaMovement();
         var slowFalling = player.getEffect(MobEffects.SLOW_FALLING);
-        double half = player.getBbWidth() / 2 - EDGE_INSET;
+        double half = player.getBbWidth() / 2 - inset;
         double[][] offsets = {{0, 0}, {-half, -half}, {-half, half}, {half, -half}, {half, half}};
         double fall = player.fallDistance;
         var cursor = new BlockPos.MutableBlockPos();
         for (int tick = 1; tick <= maxTicks; tick++) {
             boolean slowed = slowFalling != null && (slowFalling.isInfiniteDuration() || slowFalling.getDuration() >= tick);
             if (slowed) fall = 0;
+            velocity = velocity.add(push);
+            if (walls) velocity = slide(player, position, velocity);
             var next = position.add(velocity);
             for (int y = Mth.floor(position.y); y >= Mth.floor(next.y); y--) {
                 if (y < level.getMinY()) return new Result(Kind.VOID, null, 0, fall);
@@ -82,15 +91,32 @@ public final class FallPrediction {
     }
 
     public static Vec3 positionAfter(LocalPlayer player, int ticks) {
+        return path(player, Vec3.ZERO, ticks, false).getLast();
+    }
+
+    public static List<Vec3> path(LocalPlayer player, Vec3 push, int ticks, boolean walls) {
+        var path = new ArrayList<Vec3>();
         var position = player.position();
         var velocity = player.getDeltaMovement();
         double gravity = player.getGravity();
+        path.add(position);
         for (int tick = 0; tick < ticks; tick++) {
+            velocity = velocity.add(push);
+            if (walls) velocity = slide(player, position, velocity);
             position = position.add(velocity);
+            path.add(position);
             velocity = new Vec3(velocity.x * HORIZONTAL_DRAG, (velocity.y - gravity) * VERTICAL_DRAG,
                     velocity.z * HORIZONTAL_DRAG);
         }
-        return position;
+        return path;
+    }
+
+    private static Vec3 slide(LocalPlayer player, Vec3 position, Vec3 velocity) {
+        var box = player.getBoundingBox().move(position.subtract(player.position())).move(0, Math.max(velocity.y, 0), 0)
+                .deflate(EDGE_INSET);
+        double x = player.level().noCollision(player, box.move(velocity.x, 0, 0)) ? velocity.x : 0;
+        double z = player.level().noCollision(player, box.move(x, 0, velocity.z)) ? velocity.z : 0;
+        return new Vec3(x, velocity.y, z);
     }
 
     public static Vec3 descendingTo(LocalPlayer player, double height, int maxTicks) {

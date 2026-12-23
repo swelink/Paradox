@@ -12,8 +12,6 @@ public final class RotationManager {
     private LocalPlayer player;
     private Rotation currentRotation;
     private Rotation serverRotation;
-    private Rotation previousServerRotation;
-    private Rotation forcedRotation;
     private Rotation usedRotation;
     private boolean useAfterMovement;
     private boolean movedThisTick;
@@ -29,7 +27,6 @@ public final class RotationManager {
     }
 
     public void beginTick() {
-        forcedRotation = null;
         pendingRotation = null;
         pendingCameraRotation = null;
         appliedPriority = Integer.MIN_VALUE;
@@ -186,16 +183,16 @@ public final class RotationManager {
         }
     }
 
+    public void limitReturnSpeed(float degreesPerTick) {
+        returnSpeed = Math.min(returnSpeed, degreesPerTick);
+    }
+
     public boolean isSilent() {
         return currentRotation != null || interactionRotation != null || topRotation != null;
     }
 
     public boolean hasHigherPriority(int priority) {
         return appliedPriority > priority;
-    }
-
-    public void forcePacketRotation(Rotation rotation) {
-        forcedRotation = rotation;
     }
 
     public void lockUseRotation(Rotation rotation) {
@@ -220,9 +217,6 @@ public final class RotationManager {
         if (topRotation != null) {
             return serverRotation == null ? topRotation : topRotation.nearestTo(serverRotation);
         }
-        if (forcedRotation != null) {
-            return forcedRotation;
-        }
         if (interactionRotation != null) {
             return serverRotation == null ? interactionRotation : interactionRotation.nearestTo(serverRotation);
         }
@@ -231,10 +225,6 @@ public final class RotationManager {
 
     public Rotation serverRotation() {
         return serverRotation;
-    }
-
-    public Rotation previousServerRotation() {
-        return previousServerRotation;
     }
 
     public float packetYaw(float vanillaYaw) {
@@ -266,9 +256,6 @@ public final class RotationManager {
     }
 
     public void recordMovementPacket(float yaw, float pitch) {
-        if (serverRotation != null && (serverRotation.yaw() != yaw || serverRotation.pitch() != pitch)) {
-            previousServerRotation = serverRotation;
-        }
         serverRotation = new Rotation(yaw, pitch);
     }
 
@@ -282,9 +269,7 @@ public final class RotationManager {
         pendingRotation = null;
         pendingCameraRotation = null;
         correction = MoveFix.OFF;
-        forcedRotation = null;
         serverRotation = new Rotation(yaw, pitch);
-        previousServerRotation = serverRotation;
     }
 
     public void clear() {
@@ -304,8 +289,6 @@ public final class RotationManager {
         player = null;
         currentRotation = null;
         serverRotation = null;
-        previousServerRotation = null;
-        forcedRotation = null;
         correction = MoveFix.OFF;
     }
 }

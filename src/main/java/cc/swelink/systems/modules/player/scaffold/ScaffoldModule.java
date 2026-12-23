@@ -15,7 +15,7 @@ import cc.swelink.settings.RaycastSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.systems.modules.player.scaffold.mode.GodbridgeScaffold;
-import cc.swelink.systems.modules.player.scaffold.mode.HypixelScaffold;
+import cc.swelink.systems.modules.player.scaffold.mode.TellyScaffold;
 import cc.swelink.systems.modules.player.scaffold.mode.NormalScaffold;
 import cc.swelink.systems.modules.player.scaffold.mode.ScaffoldMode;
 import cc.swelink.utils.player.FallPrediction;
@@ -69,7 +69,7 @@ public final class ScaffoldModule extends Module {
     private static final float[] YAW_NUDGES = {8, -8, 16, -16};
     private static final double MAX_STEP = 1.5;
     private static final int PATH_TICKS = 2;
-    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "Godbridge", "Hypixel"));
+    private final ModeSetting mode = addSetting(new ModeSetting("Mode", "Normal", "Normal", "Godbridge", "Telly"));
     private final BooleanSetting keepY = addSetting(new BooleanSetting("Keep Y", false));
     private final BooleanSetting ledge = addSetting(new BooleanSetting("Ledge", true));
     private final IntSetting extraBlocks = addSetting(new IntSetting("Extra blocks", 2, 0, 5));
@@ -141,8 +141,8 @@ public final class ScaffoldModule extends Module {
     };
     private final NormalScaffold normal = new NormalScaffold(this);
     private final GodbridgeScaffold godbridge = new GodbridgeScaffold(this);
-    private final HypixelScaffold hypixel = new HypixelScaffold(this);
-    private final List<ScaffoldMode> modes = List.of(normal, godbridge, hypixel);
+    private final TellyScaffold telly = new TellyScaffold(this);
+    private final List<ScaffoldMode> modes = List.of(normal, godbridge, telly);
 
     private Input movement = Input.EMPTY;
     private BlockPlacement.Target current;
@@ -163,14 +163,14 @@ public final class ScaffoldModule extends Module {
     public ScaffoldModule() {
         super("Scaffold", "Places blocks under you", Category.PLAYER);
         interaction.setDefaultDelays(0, 0);
-        extraBlocks.visibleWhen(() -> selected(hypixel));
-        interaction.rotations().exactWhen(() -> selected(hypixel) && hypixel.exactAim());
+        extraBlocks.visibleWhen(() -> selected(telly));
+        interaction.rotations().exactWhen(() -> selected(telly) && telly.exactAim());
         for (var setting : settings()) {
             if (setting != mode && setting != extraBlocks && setting != interaction.rotations().speedSetting()
                     && setting != interaction.rotations().modeSetting()
                     && setting != interaction.placeDelaySetting()
                     && !interaction.rotations().moveFixSetting(setting) && !(setting instanceof BindSetting)
-                    && !(setting instanceof BindModeSetting)) setting.visibleAlsoWhen(() -> !selected(hypixel));
+                    && !(setting instanceof BindModeSetting)) setting.visibleAlsoWhen(() -> !selected(telly));
         }
     }
 
@@ -185,7 +185,7 @@ public final class ScaffoldModule extends Module {
         heldAxis = Float.NaN;
         lastPosition = null;
         lastStep = Vec3.ZERO;
-        hypixel.reset();
+        telly.reset();
         rerollJitter();
     }
 
@@ -195,7 +195,7 @@ public final class ScaffoldModule extends Module {
         if (player != null) {
             trackStep(player);
             airTicks = player.onGround() ? 0 : airTicks + 1;
-            if (airTicks == 1) hypixel.rerollJump();
+            if (airTicks == 1) telly.rerollJump();
             selectedMode().tick();
             if (player.onGround() || keptLevel == Integer.MIN_VALUE) keptLevel = Mth.floor(player.getY()) - 1;
         }

@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
-public final class HypixelScaffold extends ScaffoldMode {
+public final class TellyScaffold extends ScaffoldMode {
     private static final float HELD_PITCH_MARGIN = 1.5f;
     private static final float HELD_YAW_STEP = 5;
     private static final int HELD_YAW_RANGE = 9;
@@ -116,8 +116,8 @@ public final class HypixelScaffold extends ScaffoldMode {
     private int extras;
     private final Set<BlockPos> bridge = new LinkedHashSet<>();
 
-    public HypixelScaffold(ScaffoldModule module) {
-        super(module, "Hypixel");
+    public TellyScaffold(ScaffoldModule module) {
+        super(module, "Telly");
     }
 
     public void reset() {
@@ -168,12 +168,12 @@ public final class HypixelScaffold extends ScaffoldMode {
     @Override
     public Rotation adjustAim(Minecraft client, BlockPlacement.Target target, Rotation aim) {
         var player = client.player;
-        return heldAim(client, target, hypixelYaw(player));
+        return heldAim(client, target, travelBackYaw(player));
     }
 
     @Override
     public Rotation movingRest(LocalPlayer player, float back, Rotation rest) {
-        float yaw = hypixelYaw(player);
+        float yaw = travelBackYaw(player);
         var current = module.rotations().current(Minecraft.getInstance());
         if (rest != null && settled() && offAxis(current.yaw()) && holdsYaw(yaw) && turnAngle(current, rest) <= HOLD_RANGE) return hold(current);
         return new Rotation(clearAxis((holdsYaw(yaw) ? heldYaw : yaw) + module.jitterYaw()), rest != null ? rest.pitch() : tellyPitch);
@@ -300,7 +300,7 @@ public final class HypixelScaffold extends ScaffoldMode {
         var player = client.player;
         int level = module.level(player);
         var path = FallPrediction.path(player, module.airPush(player), MAX_AIR_TICKS, true);
-        var axis = Vec3.directionFromRotation(0, hypixelYaw(player));
+        var axis = Vec3.directionFromRotation(0, travelBackYaw(player));
         if (module.jumpHeld() && player.getY() >= level + 2) {
             int raised = touchdown(path, level + 2);
             if (raised > 0) {
@@ -374,7 +374,7 @@ public final class HypixelScaffold extends ScaffoldMode {
         }
         var nearby = around(player.position(), level, PLACE_RANGE);
         if (nearby.stream().anyMatch(pos -> bridged(client, pos))) return;
-        var axis = Vec3.directionFromRotation(0, hypixelYaw(player));
+        var axis = Vec3.directionFromRotation(0, travelBackYaw(player));
         for (var pos : nearby) {
             if (solid(client, pos) && onTop(pos, player.position(), axis)) remember(pos);
         }
@@ -430,7 +430,7 @@ public final class HypixelScaffold extends ScaffoldMode {
         if (steps.stream().anyMatch(pos -> solid(client, pos))) return true;
         var supports = steps.stream().map(BlockPos::below).toList();
         var placed = new HashSet<BlockPos>();
-        var axis = Vec3.directionFromRotation(0, hypixelYaw(player));
+        var axis = Vec3.directionFromRotation(0, travelBackYaw(player));
         for (int tick = firstPlaceTick(); tick < raised; tick++) {
             var eyes = path.get(tick);
             if (eyes.y >= level + 2 && steps.stream().anyMatch(pos -> (placed.contains(pos.below()) || bridged(client, pos.below()))
@@ -463,7 +463,7 @@ public final class HypixelScaffold extends ScaffoldMode {
         if (touchdown == 0 || module.landingTicks(client, player, touchdown, push) > 0) return true;
         var footprint = footprint(player, path.get(touchdown), level, LANDING_OVERLAP);
         var placed = new HashSet<BlockPos>();
-        var axis = Vec3.directionFromRotation(0, hypixelYaw(player));
+        var axis = Vec3.directionFromRotation(0, travelBackYaw(player));
         for (int tick = firstPlaceTick(); tick < touchdown; tick++) {
             var next = nextPlacement(client, path.get(tick), level, footprint, axis, placed);
             if (next != null) placed.add(next);
@@ -542,10 +542,10 @@ public final class HypixelScaffold extends ScaffoldMode {
 
     @Override
     public Float bridgeYaw(LocalPlayer player) {
-        return hypixelYaw(player);
+        return travelBackYaw(player);
     }
 
-    private float hypixelYaw(LocalPlayer player) {
+    private float travelBackYaw(LocalPlayer player) {
         var motion = player.getDeltaMovement();
         if (!player.onGround() && motion.horizontalDistance() > MIN_TRAVEL_SPEED) {
             travelYaw = (float) Math.toDegrees(Math.atan2(motion.z, motion.x)) - 90;

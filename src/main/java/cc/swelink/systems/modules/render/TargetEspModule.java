@@ -27,6 +27,7 @@ public final class TargetEspModule extends Module {
     private final IntSetting length = addSetting(new IntSetting("Trail length", 25, 10, 40));
     private final SecondsSetting holdTime = addSetting(new SecondsSetting("Hold time", 15, 50));
     private final BooleanSetting others = addSetting(new BooleanSetting("Others", false));
+    private final BooleanSetting hurt = addSetting(new BooleanSetting("Hurt flash", true));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final FrameClock clock = new FrameClock();
     private final SpringAnimation visibility = new SpringAnimation();
@@ -42,6 +43,10 @@ public final class TargetEspModule extends Module {
 
     public int color() {
         return colors.primary();
+    }
+
+    public boolean hurtFlash() {
+        return hurt.get();
     }
 
     public Snapshot snapshot(Minecraft client) {

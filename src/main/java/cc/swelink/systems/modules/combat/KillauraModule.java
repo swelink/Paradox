@@ -15,12 +15,15 @@ import cc.swelink.utils.combat.EnemyRaycast;
 import cc.swelink.utils.combat.TargetFinder;
 import cc.swelink.utils.player.Gameplay;
 import cc.swelink.utils.player.SlotSelection;
+import cc.swelink.utils.rotation.Rotation;
 import cc.swelink.utils.rotation.RotationRaycast;
 import cc.swelink.utils.rotation.RotationSettings;
 import cc.swelink.utils.rotation.RotationUtils;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -64,6 +67,7 @@ public final class KillauraModule extends Module {
         var rotation = RotationRaycast.interactionRotation(client, 1);
         var enemy = raycast.target() ? target(client) : null;
         attack(client, enemy != null ? EnemyRaycast.trace(client, enemy, rotation) : client.hitResult);
+        if (timing.cps()) swingOutOfReach(client, rotation);
     }
 
     public Player target(Minecraft client) {
@@ -103,6 +107,19 @@ public final class KillauraModule extends Module {
         if (player.isUsingItem() && multiActions.attackWhileUsing(client, () -> strike(client, target))) return;
         if (player.isUsingItem() && !multiActions.holdsWhileAttacking(player)) return;
         strike(client, target);
+    }
+
+    private void swingOutOfReach(Minecraft client, Rotation rotation) {
+        var player = client.player;
+        var target = target(client);
+        if (target == null || player.isUsingItem() || EnemyRaycast.trace(client, target, rotation) != null) return;
+        var hit = RotationRaycast.trace(rotation, range.get(), range.get(), ClipContext.Fluid.NONE, entity -> entity == target);
+        if (!(hit instanceof EntityHitResult) || !timing.ready(player)) return;
+        var stack = player.getMainHandItem();
+        if (stack.has(DataComponents.PIERCING_WEAPON) || !stack.isItemEnabled(client.level.enabledFeatures())
+                || player.cannotAttackWithItem(stack, 0)) return;
+        AttackUtils.miss(player);
+        timing.attacked();
     }
 
     private void strike(Minecraft client, Player target) {

@@ -102,7 +102,7 @@ public final class AttackTimingSettings {
         return interval;
     }
 
-    private boolean cps() {
+    public boolean cps() {
         return mode.get().equals(CPS);
     }
 }

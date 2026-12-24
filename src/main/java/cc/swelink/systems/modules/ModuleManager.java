@@ -54,6 +54,7 @@ import cc.swelink.systems.modules.movement.NoJumpDelayModule;
 import cc.swelink.systems.modules.movement.AutoElyModule;
 import cc.swelink.systems.modules.player.AutoArmorModule;
 import cc.swelink.systems.modules.player.AutoExpModule;
+import cc.swelink.systems.modules.player.AutoGgModule;
 import cc.swelink.systems.modules.player.AutoPotModule;
 import cc.swelink.systems.modules.player.AutoToolModule;
 import cc.swelink.systems.modules.player.RefillModule;
@@ -191,6 +192,7 @@ public class ModuleManager {
         register(new AutoPotModule());
         register(new AutoArmorModule());
         register(new RefillModule());
+        register(new AutoGgModule());
         register(new ClutchModule());
         register(new ScaffoldModule());
         register(omnisprint);

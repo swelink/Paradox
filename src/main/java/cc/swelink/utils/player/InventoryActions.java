@@ -240,7 +240,7 @@ public final class InventoryActions {
         if (silentOpen && timing.grim()) closeSilent(client);
     }
 
-    private static boolean still() {
+    public static boolean still() {
         return !sentSprint && !sentInput.forward() && !sentInput.backward() && !sentInput.left() && !sentInput.right()
                 && !sentInput.jump() && !sentInput.shift();
     }

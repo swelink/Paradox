@@ -58,10 +58,9 @@ public final class TargetEspRenderer {
                     .withDepthStencilState(Optional.empty()).withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build()).createRenderSetup());
     private static final int RING_POINTS = 96;
-    private static final int RING_TRAIL_STEPS = 10;
-    private static final double RING_TRAIL_GAP = 0.05;
-    private static final float RING_WIDTH = 0.015f;
-    private static final float RING_MARGIN = 0.05f;
+    private static final int RING_TRAIL_STEPS = 24;
+    private static final double RING_TRAIL_LENGTH = 1.2;
+    private static final float RING_OPACITY = 0.8f;
     private static final double RING_CYCLE = 2.2;
 
     private TargetEspRenderer() {
@@ -142,19 +141,16 @@ public final class TargetEspRenderer {
         float height = target.getBbHeight();
         float scale = snapshot.size() / 0.75f;
         float radius = (target.getBbWidth() * 0.5f + 0.35f) * scale;
-        float opacity = snapshot.opacity();
         double phase = time * RING_CYCLE;
-        float motion = (float) Math.sqrt(Math.abs(Math.sin(phase)));
-        double y = ringHeight(base.y, height, phase);
         collector.submitCustomGeometry(pose, RING, (transform, vertices) -> {
             var matrix = transform.pose();
             for (int step = 0; step < RING_TRAIL_STEPS; step++) {
                 float near = step / (float) RING_TRAIL_STEPS;
                 float far = (step + 1) / (float) RING_TRAIL_STEPS;
-                double nearY = ringHeight(base.y, height, phase - step * RING_TRAIL_GAP);
-                double farY = ringHeight(base.y, height, phase - (step + 1) * RING_TRAIL_GAP);
-                int nearColor = ARGB.multiplyAlpha(color, opacity * motion * 0.3f * (float) Math.pow(1 - near, 1.5));
-                int farColor = ARGB.multiplyAlpha(color, opacity * motion * 0.3f * (float) Math.pow(1 - far, 1.5));
+                double nearY = base.y + ringHeight(height, phase - near * RING_TRAIL_LENGTH);
+                double farY = base.y + ringHeight(height, phase - far * RING_TRAIL_LENGTH);
+                int nearColor = ringColor(color, near, snapshot.opacity());
+                int farColor = ringColor(color, far, snapshot.opacity());
                 for (int point = 0; point < RING_POINTS; point++) {
                     double first = point * Math.PI * 2 / RING_POINTS;
                     double second = (point + 1) * Math.PI * 2 / RING_POINTS;
@@ -164,45 +160,21 @@ public final class TargetEspRenderer {
                     ringVertex(vertices, matrix, base, radius, second, nearY, nearColor);
                 }
             }
-            ribbon(vertices, matrix, base, y, radius, RING_WIDTH * scale, ARGB.multiplyAlpha(color, opacity));
         });
     }
 
-    private static void ribbon(VertexConsumer vertices, Matrix4f matrix, Vec3 base, double y, float radius,
-                               float width, int color) {
-        for (int point = 0; point < RING_POINTS; point++) {
-            double first = point * Math.PI * 2 / RING_POINTS;
-            double second = (point + 1) * Math.PI * 2 / RING_POINTS;
-            var firstPosition = new Vec3(base.x + Math.cos(first) * radius, y, base.z + Math.sin(first) * radius);
-            var secondPosition = new Vec3(base.x + Math.cos(second) * radius, y, base.z + Math.sin(second) * radius);
-            var firstSide = ribbonSide(firstPosition, first);
-            var secondSide = ribbonSide(secondPosition, second);
-            ribbonVertex(vertices, matrix, firstPosition.add(firstSide.scale(-width)), color);
-            ribbonVertex(vertices, matrix, firstPosition.add(firstSide.scale(width)), color);
-            ribbonVertex(vertices, matrix, secondPosition.add(secondSide.scale(width)), color);
-            ribbonVertex(vertices, matrix, secondPosition.add(secondSide.scale(-width)), color);
-        }
+    private static double ringHeight(float height, double phase) {
+        return height * (0.5 - 0.5 * Math.cos(phase));
     }
 
-    private static Vec3 ribbonSide(Vec3 position, double angle) {
-        var tangent = new Vec3(-Math.sin(angle), 0, Math.cos(angle));
-        var side = tangent.cross(position.scale(-1));
-        double length = side.length();
-        return length < 1e-6 ? new Vec3(0, 1, 0) : side.scale(1 / length);
-    }
-
-    private static void ribbonVertex(VertexConsumer vertices, Matrix4f matrix, Vec3 position, int color) {
-        vertices.addVertex(matrix, (float) position.x, (float) position.y, (float) position.z).setColor(color);
+    private static int ringColor(int color, float age, float opacity) {
+        return ARGB.multiplyAlpha(color, opacity * RING_OPACITY * (float) Math.pow(1 - age, 1.5));
     }
 
     private static void ringVertex(VertexConsumer vertices, Matrix4f matrix, Vec3 base, float radius, double angle,
                                    double y, int color) {
         vertices.addVertex(matrix, (float) (base.x + Math.cos(angle) * radius), (float) y,
                 (float) (base.z + Math.sin(angle) * radius)).setColor(color);
-    }
-
-    private static double ringHeight(double baseY, float height, double phase) {
-        return baseY + RING_MARGIN + (height - RING_MARGIN) * (0.5 - 0.5 * Math.cos(phase));
     }
 
     public static int hurtColor(Entity target, int color, float partialTicks) {

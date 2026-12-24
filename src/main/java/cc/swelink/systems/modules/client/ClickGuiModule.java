@@ -62,7 +62,7 @@ public class ClickGuiModule extends Module {
         screen = new ClickGuiScreen(manager, this, this::accentColor);
         bind().bind(InputConstants.KEY_RSHIFT);
         colors.visibleWhen(() -> custom() || gradient());
-        colors.dualWhen(() -> true);
+        colors.dualWhen(this::gradient);
     }
 
     public void returnFromHudEditor() {
@@ -161,7 +161,8 @@ public class ClickGuiModule extends Module {
     }
 
     private int color(int index) {
-        if (custom() || gradient()) return colors.color(index);
+        if (custom()) return colors.color(0);
+        if (gradient()) return colors.color(index);
         return index == 0 ? theme().primary : theme().secondary;
     }
 

@@ -85,7 +85,7 @@ public final class GlowParticles {
         }
     }
 
-    private static final RenderType TAIL = RenderType.create("paradox_glow_tail",
+    public static final RenderType TAIL = RenderType.create("paradox_glow_tail",
             RenderSetup.nonOitBuilder(RenderPipeline.builder()
                     .withLocation(Paradox.id("pipeline/glow_tail"))
                     .withVertexShader(Identifier.withDefaultNamespace("core/position_color"))

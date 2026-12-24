@@ -94,6 +94,7 @@ import cc.swelink.systems.modules.render.ParticlesModule;
 import cc.swelink.systems.modules.render.PopChamsModule;
 import cc.swelink.systems.modules.render.PopEffectsModule;
 import cc.swelink.systems.modules.render.ProjectilesModule;
+import cc.swelink.systems.modules.render.TrailModule;
 import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.PositionModule;
@@ -241,6 +242,7 @@ public class ModuleManager {
         register(new PopEffectsModule());
         register(new PopChamsModule());
         register(new ProjectilesModule());
+        register(new TrailModule());
         register(new ParticlesModule());
         register(new BrutalModule());
         register(new AmbienceModule());

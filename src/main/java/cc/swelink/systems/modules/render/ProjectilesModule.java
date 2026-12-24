@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class TrailModule extends Module {
+public final class ProjectilesModule extends Module {
     private final boolean Bypass = true;
 
     private static final double MIN_MOVE = 0.05;
@@ -30,8 +30,8 @@ public final class TrailModule extends Module {
     private final AccentSettings colors = new AccentSettings(this::addSetting);
     private final GlowParticles particles = new GlowParticles();
 
-    public TrailModule() {
-        super("Trail", "Leaves particles behind projectiles", Category.RENDER);
+    public ProjectilesModule() {
+        super("Projectiles", "Leaves particles behind projectiles", Category.RENDER);
     }
 
     @EventHandler(priority = 0)

@@ -12,7 +12,7 @@ import cc.swelink.systems.modules.render.HitEffectsModule;
 import cc.swelink.systems.modules.render.ParticlesModule;
 import cc.swelink.systems.modules.render.PopChamsModule;
 import cc.swelink.systems.modules.render.PopEffectsModule;
-import cc.swelink.systems.modules.render.TrailModule;
+import cc.swelink.systems.modules.render.ProjectilesModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.TrajectoryModule;
 import cc.swelink.systems.modules.render.esp.EspModule;
@@ -38,7 +38,7 @@ public abstract class LevelRendererOverlaysMixin {
         Paradox.MODULES.get(HitEffectsModule.class).submit(pose, state, collector);
         Paradox.MODULES.get(PopEffectsModule.class).submit(pose, state, collector);
         Paradox.MODULES.get(PopChamsModule.class).submit(pose, state, collector);
-        Paradox.MODULES.get(TrailModule.class).submit(pose, state, collector);
+        Paradox.MODULES.get(ProjectilesModule.class).submit(pose, state, collector);
         Paradox.MODULES.get(ParticlesModule.class).submit(pose, state, collector);
         Paradox.EVENTS.post(new WorldRenderEvent(pose, state, collector));
     }

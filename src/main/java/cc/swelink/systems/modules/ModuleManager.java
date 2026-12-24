@@ -100,6 +100,7 @@ import cc.swelink.systems.modules.render.FullbrightModule;
 import cc.swelink.systems.modules.render.TargetEspModule;
 import cc.swelink.systems.modules.render.PositionModule;
 import cc.swelink.systems.modules.render.BedEspModule;
+import cc.swelink.systems.modules.render.BedPlatesModule;
 import cc.swelink.systems.modules.render.BlockCounterModule;
 import cc.swelink.systems.modules.render.BrandModule;
 import cc.swelink.systems.modules.render.TextHudModule;
@@ -217,6 +218,7 @@ public class ModuleManager {
         register(rotationVisuals);
         register(esp);
         register(new BedEspModule());
+        register(new BedPlatesModule());
         register(new HandShadersModule());
         register(new BlockHighlightModule());
         register(new SwingAnimationsModule());

@@ -129,7 +129,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                 float nameWidth = renderer.text.measure(name, FONT_SIZE).width();
                 float suffixWidth = renderer.text.measure(suffix, FONT_SIZE).width();
                 float textWidth = nameWidth + suffixWidth;
-                float rowWidth = textWidth + PADDING * 2 + barWidth();
+                float rowWidth = (float) Math.ceil((textWidth + PADDING * 2 + barWidth()) / BORDER_WIDTH) * BORDER_WIDTH;
                 width = Math.max(width, rowWidth);
                 var spacing = item.getValue();
                 float spaceTarget = spacing.leaving && spacing.visibility.value() == 0 ? 0 : 1;
@@ -141,13 +141,6 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             height = Math.max(BOX_HEIGHT, height - GAP);
             Comparator<Row> order = Comparator.comparingDouble(Row::width).reversed().thenComparing(Row::name);
             rows.sort(order);
-            for (int i = 1; i < rows.size(); i++) {
-                var row = rows.get(i);
-                float wider = rows.get(i - 1).width();
-                if (wider - row.width() < BORDER_WIDTH) {
-                    rows.set(i, new Row(row.name(), row.suffix(), row.nameWidth(), row.suffixWidth(), wider, row.entry()));
-                }
-            }
             if (placement.lowerHalf()) Collections.reverse(rows);
             placement.updateAnchored(client, width, height, BOX_HEIGHT);
             pop.apply(renderer, placement.x(), placement.y(), width, height, placement.touchedEdges());

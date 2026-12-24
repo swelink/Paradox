@@ -29,6 +29,7 @@ public final class KillauraModule extends Module {
 
     private final ModeSetting critMode = addSetting(new ModeSetting("Crit mode", "Off", "Off", "Smart", "Strict"));
     private final AttackTimingSettings timing = new AttackTimingSettings(this::addSetting);
+    private final IntSetting range = addSetting(new IntSetting("Range", 3, 1, 6));
     private final IntSetting fov = addSetting(new IntSetting("FOV", 360, 10, 360));
     private final RaycastSetting raycast = addSetting(new RaycastSetting());
     private final RotationSettings rotations = new RotationSettings(this::addSetting);
@@ -69,8 +70,9 @@ public final class KillauraModule extends Module {
         if (!isEnabled() || !Gameplay.canAct(client)) return null;
         var player = client.player;
         var eyes = player.getEyePosition();
+        double maxDistance = range.get() * range.get();
         return TargetFinder.nearest(client, raycast.target(), target -> {
-            if (target == player || !AttackUtils.isInRange(player, target)) return false;
+            if (target == player || TargetFinder.hitboxDistanceSqr(eyes, target) > maxDistance) return false;
             var point = aim.base(target, eyes);
             return eyes.distanceToSqr(point) >= 1.0e-8 && Math.abs(RotationUtils.yawDifference(
                     player.getYRot(), RotationUtils.lookAt(eyes, point).yaw())) <= fov.get() / 2f;

@@ -8,6 +8,7 @@ import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2fc;
 
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 public final class SdfPipeline {
     private static final int FILL = 0;
@@ -114,7 +115,13 @@ public final class SdfPipeline {
 
     public void dockedPolyline(float x, float y, float width, float height, float radius, int color, int edges,
                                float[] xs, float[] ys, int count, float thickness) {
-        if (count < 2 || !(thickness > 0) || !Renderer2D.drawable(x, y, width, height) || (color >>> 24) == 0) return;
+        if ((color >>> 24) == 0) return;
+        dockedPolyline(x, y, width, height, radius, index -> color, edges, xs, ys, count, thickness);
+    }
+
+    public void dockedPolyline(float x, float y, float width, float height, float radius, IntUnaryOperator color, int edges,
+                               float[] xs, float[] ys, int count, float thickness) {
+        if (count < 2 || !(thickness > 0) || !Renderer2D.drawable(x, y, width, height)) return;
         float clamped = corner(radius, width, height);
         int encodedRadius = fixed(clamped);
         int shapeType = DOCKED_FILL | (edges & 15) << 4;
@@ -144,13 +151,16 @@ public final class SdfPipeline {
             top = Math.min(top, ys[i]);
             bottom = Math.max(bottom, ys[i]);
         }
-        int clear = color & 0xFFFFFF;
         renderer.submit(Pipelines.SDF, TextureSetup.noTexture(), left - outer, top - outer,
                 right - left + outer * 2, bottom - top + outer * 2, (vertices, pose) -> {
             for (int i = 0; i + 1 < count; i++) {
                 int j = i + 1;
                 float[][] bands = {{core, -core}, {outer, core}, {-core, -outer}};
-                int[][] colors = {{color, color}, {clear, color}, {color, clear}};
+                int start = color.applyAsInt(i);
+                int end = color.applyAsInt(j);
+                int startClear = start & 0xFFFFFF;
+                int endClear = end & 0xFFFFFF;
+                int[][] colors = {{start, start, end, end}, {startClear, start, end, endClear}, {start, startClear, endClear, end}};
                 for (int band = 0; band < 3; band++) {
                     float from = bands[band][0];
                     float to = bands[band][1];
@@ -160,8 +170,8 @@ public final class SdfPipeline {
                     float dx = xs[j] + normalX[j] * from, dy = ys[j] + normalY[j] * from;
                     vertex(vertices, pose, ax, ay, ax - x, ay - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][0]);
                     vertex(vertices, pose, bx, by, bx - x, by - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][1]);
-                    vertex(vertices, pose, cx, cy, cx - x, cy - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][1]);
-                    vertex(vertices, pose, dx, dy, dx - x, dy - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][0]);
+                    vertex(vertices, pose, cx, cy, cx - x, cy - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][2]);
+                    vertex(vertices, pose, dx, dy, dx - x, dy - y, width, height, encodedRadius, 0, 0, shapeType, colors[band][3]);
                 }
             }
         });

@@ -39,7 +39,9 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     private static final float GAP = 0;
     private static final float ROW_HEIGHT = BOX_HEIGHT + GAP;
     private static final float PADDING = 3;
-    private static final float RADIUS = 0;
+    private static final String DEFAULT = "Default";
+    private static final String ROUNDED = "Rounded";
+    private static final float ROUNDED_RADIUS = 5;
     private static final float BAR_WIDTH = 1;
     private static final float BAR_SLICE = 3;
     private static final float BORDER_WIDTH = 1;
@@ -47,6 +49,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
     private static final float RELEASE = 0.3f;
     private static final float MAX_BRIDGE = 3;
     private static final Set<String> EMPTY_CHOICES = Set.of("off", "none", "disabled");
+    private final ModeSetting style = addSetting(new ModeSetting("Style", DEFAULT, DEFAULT, ROUNDED));
     private final BooleanSetting modes = addSetting(new BooleanSetting("Show mode", true));
     private final BooleanSetting background = addSetting(new BooleanSetting("Background", true));
     private final BooleanSetting accentBar = addSetting(new BooleanSetting("Accent bar", true));
@@ -177,7 +180,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             }
             int count = visibleRows.size();
             int total = count + releasedRows.size();
-            int touched = placement.touchedEdges();
+            int touched = border.get() ? 0 : placement.touchedEdges();
             float outerLeft = Float.MAX_VALUE;
             float outerRight = -Float.MAX_VALUE;
             for (var visible : visibleRows) {
@@ -195,7 +198,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             boolean atBottom = (touched & BlurRenderer.BOTTOM) != 0;
             float screenTop = atTop ? originY : Float.NaN;
             float screenBottom = atBottom ? originY + height : Float.NaN;
-            float radius = SdfPipeline.corner(RADIUS);
+            float radius = style.get().equals(ROUNDED) ? SdfPipeline.corner(ROUNDED_RADIUS) : 0;
             var corners = new float[total][];
             var fillets = new float[total][];
             var vertical = new int[total];
@@ -213,6 +216,9 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                     fillets[i][corner] = Math.max(-shape[corner], 0);
                     if (docked && shape[corner] < 0) vertical[i] |= 1 << corner;
                 }
+            }
+            if (showsBar()) {
+                for (int i = 0; i < total; i++) squareBarSide(corners[i], fillets[i], left);
             }
             for (var released : releasedRows) {
                 visibleRows.add(released);
@@ -249,7 +255,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                 try (var clip = visible.amount() < 1 ? renderer.clips.push(clipLeft, visible.top() - radius,
                         clipRight - clipLeft, BOX_HEIGHT + radius * 2) : null;
                      var fade = renderer.pushOpacity(FrameClock.smoothStep(Math.clamp(visible.amount() * 1.6f, 0, 1)))) {
-                    if (accentBar.get() && !border.get()) {
+                    if (showsBar()) {
                         float barX = left ? visible.left() : visible.right() - BAR_WIDTH;
                         waveLine(renderer, barX, visible.top() - overlap, BAR_WIDTH, visible.bottom(), originY, primary, secondary, phase);
                     }
@@ -262,7 +268,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
                     renderer.text.draw(row.suffix(), suffixX, textY, FONT_SIZE, 0xFFB8B7BE);
                 }
             }
-            if (border.get()) drawBorder(renderer, visibleRows, pixel, originY, primary, secondary, phase);
+            if (border.get()) drawBorder(renderer, visibleRows, radius, pixel, originY, primary, secondary, phase);
         } finally {
             pose.popMatrix();
         }
@@ -272,8 +278,19 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
         return accentBar.get() ? BAR_WIDTH : 0;
     }
 
-    private static void drawBorder(Renderer2D renderer, List<VisibleRow> rows, float pixel, float originY,
-                                   int primary, int secondary, float phase) {
+    private boolean showsBar() {
+        return accentBar.get() && !border.get();
+    }
+
+    private static void squareBarSide(float[] corners, float[] fillets, boolean left) {
+        int top = left ? 0 : 1;
+        int bottom = left ? 3 : 2;
+        corners[top] = corners[bottom] = 0;
+        fillets[top] = fillets[bottom] = 0;
+    }
+
+    private static void drawBorder(Renderer2D renderer, List<VisibleRow> rows, float radius, float pixel,
+                                   float originY, int primary, int secondary, float phase) {
         float line = Math.max(1, Math.round(BORDER_WIDTH / pixel)) * pixel;
         var boxes = new ArrayList<BorderBox>();
         for (var row : rows) {
@@ -288,6 +305,16 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             if (Math.abs(box.top() - joined) < MAX_BRIDGE) {
                 boxes.set(i, new BorderBox(box.left(), joined, box.right(), box.bottom(), box.amount()));
             }
+        }
+        if (radius > 0) {
+            boxes.removeIf(box -> box.right() - box.left() < radius * 2);
+            int first = 0;
+            for (int i = 1; i <= boxes.size(); i++) {
+                if (i < boxes.size() && boxes.get(i).top() == boxes.get(i - 1).bottom()) continue;
+                roundedOutline(renderer, boxes.subList(first, i), radius, line, originY, primary, secondary, phase);
+                first = i;
+            }
+            return;
         }
         for (int i = 0; i < boxes.size(); i++) {
             var box = boxes.get(i);
@@ -317,6 +344,37 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
             float start = Math.max(neighbor.right() - line, box.left());
             renderer.fill(start, y, box.right() - start, line, color);
         }
+    }
+
+    private static void roundedOutline(Renderer2D renderer, List<BorderBox> boxes, float radius, float line, float originY,
+                                       int primary, int secondary, float phase) {
+        var outline = RowShapes.outline(boxes.stream()
+                .map(box -> new RowShapes.Slot(box.top(), box.bottom(), box.left(), box.right(), 1, false, false))
+                .toList(), radius, line, BAR_SLICE);
+        float left = Float.MAX_VALUE;
+        float right = -Float.MAX_VALUE;
+        for (var box : boxes) {
+            left = Math.min(left, box.left());
+            right = Math.max(right, box.right());
+        }
+        float top = boxes.getFirst().top();
+        float bottom = boxes.getLast().bottom();
+        renderer.sdf.dockedPolyline(left - line, top - line, right - left + line * 2, bottom - top + line * 2, 0,
+                index -> outlineColor(boxes, outline.ys()[index], originY, primary, secondary, phase), 0,
+                outline.xs(), outline.ys(), outline.xs().length, line);
+    }
+
+    private static int outlineColor(List<BorderBox> boxes, float y, float originY, int primary, int secondary, float phase) {
+        float amount = boxes.getLast().amount();
+        for (var box : boxes) {
+            if (y < box.bottom()) {
+                amount = box.amount();
+                break;
+            }
+        }
+        int color = ThemeColors.wave(primary, secondary, y - originY, phase);
+        int alpha = Math.round((color >>> 24) * FrameClock.smoothStep(Math.clamp(amount * 1.6f, 0, 1)));
+        return alpha << 24 | color & 0xFFFFFF;
     }
 
     private static float snap(float value, float pixel) {
@@ -390,7 +448,7 @@ public final class ModuleListModule extends Module implements PlacedHudElement {
 
     @Override
     public float cornerRadius() {
-        return RADIUS;
+        return 0;
     }
 
     @Override

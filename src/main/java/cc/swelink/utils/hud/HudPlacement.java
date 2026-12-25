@@ -21,6 +21,7 @@ import java.util.ArrayList;
 public final class HudPlacement {
     private static final float EDGE_SNAP = 12;
     private static final float GUIDE_SNAP = 6;
+    private static final float DRAG_START = 2;
     private final boolean snapToEdges;
     private final float initialCenterOffset;
     private float horizontal;
@@ -32,6 +33,9 @@ public final class HudPlacement {
     private float screenWidth;
     private float screenHeight;
     private float anchorHeight;
+    private double pressX;
+    private double pressY;
+    private boolean moving;
     private float dragX;
     private float dragY;
     private boolean dragging;
@@ -80,7 +84,7 @@ public final class HudPlacement {
         float delta = sizeClock.nextDelta();
         size = FrameClock.approach(size, targetSize, 18, delta);
         if (Math.abs(size - targetSize) < 0.0005f) size = targetSize;
-        if (dragging || size != targetSize) settle.reset(0);
+        if (moving || size != targetSize) settle.reset(0);
         else settle.update(1, 24, delta);
         return currentScale(client);
     }
@@ -160,11 +164,11 @@ public final class HudPlacement {
             vertical = verticalRange() == 0 ? 0 : Math.clamp(initial / verticalRange(), 0, 1);
         }
         x = horizontal * availableWidth();
-        if (centered() && !dragging) {
+        if (centered() && !moving) {
             x = availableWidth() / 2;
             horizontal = 0.5f;
             leftAligned = true;
-        } else if (retainAnchor && !dragging) {
+        } else if (retainAnchor && !moving) {
             float edge = anchoredEdge * screenWidth;
             x = Math.clamp(edge - (leftAligned ? 0 : width), 0, availableWidth());
             horizontal = availableWidth() == 0 ? 0 : x / availableWidth();
@@ -201,9 +205,8 @@ public final class HudPlacement {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !bounds().contains(event.x(), event.y())) {
             return false;
         }
-        float scale = currentScale(Minecraft.getInstance());
-        dragX = (float) event.x() / scale - x;
-        dragY = (float) event.y() / scale - y;
+        pressX = event.x();
+        pressY = event.y();
         dragging = true;
         return true;
     }
@@ -227,6 +230,7 @@ public final class HudPlacement {
 
     public void stopDragging() {
         dragging = false;
+        moving = false;
         guideX = guideY = Float.NaN;
     }
 
@@ -235,6 +239,7 @@ public final class HudPlacement {
     }
 
     private void move(Minecraft client, double mouseX, double mouseY) {
+        if (!moving && !startMoving(mouseX, mouseY, currentScale(client))) return;
         float desiredX = (float) (mouseX - dragX);
         float desiredY = (float) (mouseY - dragY);
         boolean editing = client.gui.screen() instanceof HudEditorScreen;
@@ -260,6 +265,14 @@ public final class HudPlacement {
         }
         vertical = y >= availableHeight() - 0.5f ? 1
                 : verticalRange() == 0 ? 0 : Math.min(1, y / verticalRange());
+    }
+
+    private boolean startMoving(double mouseX, double mouseY, float scale) {
+        if (Math.hypot(mouseX * scale - pressX, mouseY * scale - pressY) < DRAG_START) return false;
+        dragX = (float) mouseX - x;
+        dragY = (float) mouseY - y;
+        moving = true;
+        return true;
     }
 
     private void rememberEdge() {

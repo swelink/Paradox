@@ -26,8 +26,11 @@ public final class ParticlesModule extends Module {
     private static final String FLOAT = "Float";
     private static final String RISE = "Rise";
     private static final String SHOOTING_STARS = "Shooting Stars";
-    private static final double RADIUS = 16;
-    private static final double RAIN_HEIGHT = 12;
+    private static final double RADIUS = 128;
+    private static final double HEIGHT = 48;
+    private static final double LIFT = 8;
+    private static final double RAIN_LIFT = 20;
+    private static final double NEAR_BIAS = 1.5;
     private static final double FLOAT_SPEED = 0.15;
     private static final double RISE_SPEED = 0.3;
     private static final double SWAY = 0.06;
@@ -42,11 +45,11 @@ public final class ParticlesModule extends Module {
     private static final float STAR_TAIL = 90;
     private static final float STAR_LIFETIME = 1.4f;
     private static final float STAR_WHITENESS = 0.7f;
-    private static final float STAR_RARITY = 300;
+    private static final float STAR_RARITY = 2000;
 
     private final ModeSetting mode = addSetting(new ModeSetting("Mode", RAIN, RAIN, FLOAT, RISE, SHOOTING_STARS));
     private final ModeSetting effect = addSetting(new ModeSetting("Effect", "Star", GlowParticles.Shape.titles()));
-    private final IntSetting amount = addSetting(new IntSetting("Amount", 300, 50, 1000));
+    private final IntSetting amount = addSetting(new IntSetting("Amount", 2000, 50, 5000));
     private final IntSetting speed = addSetting(new IntSetting("Speed", 25, 1, 100));
     private final IntSetting size = addSetting(new IntSetting("Size", 20, 5, 100));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
@@ -101,9 +104,11 @@ public final class ParticlesModule extends Module {
 
     private Vec3 offset() {
         var random = ThreadLocalRandom.current();
-        double height = mode.get().equals(RAIN) ? random.nextDouble(RAIN_HEIGHT / 2, RAIN_HEIGHT)
-                : random.nextDouble(-RADIUS / 2, RADIUS / 2);
-        return new Vec3(random.nextDouble(-RADIUS, RADIUS), height, random.nextDouble(-RADIUS, RADIUS));
+        double yaw = random.nextDouble(Math.PI * 2);
+        double distance = RADIUS * Math.pow(random.nextDouble(), NEAR_BIAS);
+        double height = HEIGHT * Math.pow(random.nextDouble(), NEAR_BIAS) * (random.nextBoolean() ? 1 : -1);
+        double lift = mode.get().equals(RAIN) ? RAIN_LIFT : LIFT;
+        return new Vec3(Math.cos(yaw) * distance, height + lift, Math.sin(yaw) * distance);
     }
 
     private Vec3 velocity() {

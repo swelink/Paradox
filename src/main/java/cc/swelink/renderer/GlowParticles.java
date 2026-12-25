@@ -102,6 +102,8 @@ public final class GlowParticles {
     private static final float POP_TIME = 0.12f;
     private static final float DRAG = 1.5f;
     private static final double SURFACE_GAP = 0.01;
+    private static final float MIN_ANGLE = 0.0015f;
+    private static final double COLLISION_DISTANCE = 32;
 
     private final List<Particle> particles = new ArrayList<>();
     private final FrameClock clock = new FrameClock();
@@ -171,7 +173,7 @@ public final class GlowParticles {
         float damping = ambient ? 1 : (float) Math.exp(-DRAG * delta);
         particles.removeIf(particle -> {
             particle.age += delta;
-            if (!particle.grounded) move(client, particle, delta, damping);
+            if (!particle.grounded) move(client, particle, delta, damping, ambient);
             if (ambient && particle.grounded) particle.age = Math.max(particle.age, particle.lifetime * FADE_START);
             return particle.age >= particle.lifetime;
         });
@@ -185,9 +187,10 @@ public final class GlowParticles {
                 var matrix = transform.pose();
                 for (var particle : particles) {
                     if (particle.shape != shape) continue;
-                    float half = particle.radius * FrameClock.smoothStep(Math.min(particle.age / POP_TIME, 1));
-                    if (half <= 0) continue;
                     var center = particle.position.subtract(camera);
+                    float radius = ambient ? Math.max(particle.radius, (float) center.length() * MIN_ANGLE) : particle.radius;
+                    float half = radius * FrameClock.smoothStep(Math.min(particle.age / POP_TIME, 1));
+                    if (half <= 0) continue;
                     float cos = (float) Math.cos(particle.rotation) * half;
                     float sin = (float) Math.sin(particle.rotation) * half;
                     var right = new Vector3f(rightVector).mul(cos).add(new Vector3f(upVector).mul(sin));
@@ -235,9 +238,13 @@ public final class GlowParticles {
         return 1 - FrameClock.smoothStep(Math.clamp((progress - FADE_START) / (1 - FADE_START), 0, 1));
     }
 
-    private static void move(Minecraft client, Particle particle, float delta, float damping) {
+    private static void move(Minecraft client, Particle particle, float delta, float damping, boolean ambient) {
         particle.velocity = particle.velocity.scale(damping).add(0, -particle.gravity * delta, 0);
         particle.rotation += particle.spin * delta;
+        if (ambient && particle.position.distanceToSqr(client.player.position()) > COLLISION_DISTANCE * COLLISION_DISTANCE) {
+            particle.position = particle.position.add(particle.velocity.scale(delta));
+            return;
+        }
         var foot = new Vec3(0, particle.radius, 0);
         var from = particle.position.subtract(foot);
         var to = from.add(particle.velocity.scale(delta));

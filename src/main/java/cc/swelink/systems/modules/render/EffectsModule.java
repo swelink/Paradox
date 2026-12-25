@@ -11,6 +11,7 @@ import cc.swelink.renderer.AccentWave;
 import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
+import cc.swelink.renderer.SquarePanel;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.PixelSnap;
@@ -37,20 +38,16 @@ import java.util.Map;
 public final class EffectsModule extends Module implements PlacedHudElement {
     private final boolean Bypass = true;
 
-    private static final float MIN_WIDTH = 150;
     private static final float MAX_WIDTH = 300;
-    private static final float PADDING = UiTokens.PANEL_PADDING;
-    private static final float HEADER_HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
-    private static final float ROW_HEIGHT = UiTokens.PANEL_ROW_HEIGHT;
-    private static final float ICON_SIZE = UiTokens.PANEL_ICON;
     private static final float HEADER_ICON = UiTokens.PANEL_HEADER_ICON;
-    private static final float LIST_PADDING = PADDING - (ROW_HEIGHT - ICON_SIZE) / 2;
-    private static final float ICON_GAP = UiTokens.PANEL_ICON_GAP;
-    private static final float TIMER_GAP = 12;
-    private static final float FONT_SIZE = UiTokens.TEXT_BODY;
     private static final float TITLE_SIZE = UiTokens.TEXT_TITLE;
-    private static final float CORNER_RADIUS = UiTokens.RADIUS_HUD;
+    private static final Layout DEFAULT_LAYOUT = new Layout(150, UiTokens.PANEL_PADDING, UiTokens.PANEL_HEADER_HEIGHT,
+            UiTokens.PANEL_ROW_HEIGHT, UiTokens.PANEL_ICON, UiTokens.PANEL_ICON_GAP, 12, UiTokens.TEXT_BODY,
+            UiTokens.RADIUS_HUD);
+    private static final Layout SQUARE_LAYOUT = new Layout(100, SquarePanel.INSET, SquarePanel.TITLE_HEIGHT,
+            15, 12, 4, 8, SquarePanel.TEXT_SIZE, 0);
     private static final int MUTED_TEXT = 0xFFB8B7BE;
+    private final ModeSetting style = addSetting(SquarePanel.setting());
     private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(1, 0.35f, false).withCenterSnap();
@@ -80,6 +77,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
             clock.reset();
             return;
         }
+        var layout = layout();
         boolean chat = HudPlacement.canDrag(client);
         if (!chat || !isEnabled()) stopDragging();
         float delta = clock.nextDelta();
@@ -91,7 +89,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
             if (!isEnabled()) break;
             String id = effect.getEffect().getRegisteredName();
             active.add(id);
-            var animation = effectAnimations.computeIfAbsent(id, ignored -> new EffectAnimation(opening));
+            var animation = effectAnimations.computeIfAbsent(id, ignored -> new EffectAnimation(opening, layout.fontSize()));
             animation.row = new EffectRow(effect, effectName(effect),
                     MobEffectUtil.formatDuration(effect, 1, tickRate).getString());
         }
@@ -122,77 +120,71 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         float scale = placement.renderScale(client);
         pose.scale(scale);
         try (var renderer = new Renderer2D(graphics)) {
-            var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
             float digitWidth = 0;
             for (int digit = 0; digit <= 9; digit++) {
-                digitWidth = Math.max(digitWidth, renderer.text.measure(Integer.toString(digit), FONT_SIZE).width());
+                digitWidth = Math.max(digitWidth, renderer.text.measure(Integer.toString(digit), layout.fontSize()).width());
             }
-            float timerColumnWidth = digitWidth * 6 + renderer.text.measure(":", FONT_SIZE).width() * 2;
-            float targetWidth = PADDING * 2 + HEADER_ICON + ICON_GAP + title.measure("Effects", TITLE_SIZE).width();
+            float timerColumnWidth = digitWidth * 6 + renderer.text.measure(":", layout.fontSize()).width() * 2;
+            float targetWidth = headerWidth(renderer);
             for (var animation : rows) {
                 if (showing && !animation.active) continue;
-                targetWidth = Math.max(targetWidth, PADDING * 2 + ICON_SIZE + ICON_GAP
-                        + renderer.text.measure(animation.row.name(), FONT_SIZE).width() + TIMER_GAP + timerColumnWidth);
+                targetWidth = Math.max(targetWidth, layout.padding() * 2 + layout.iconSize() + layout.iconGap()
+                        + renderer.text.measure(animation.row.name(), layout.fontSize()).width() + layout.timerGap() + timerColumnWidth);
             }
-            targetWidth = Math.clamp(targetWidth, MIN_WIDTH, MAX_WIDTH);
+            targetWidth = Math.clamp(targetWidth, layout.minWidth(), MAX_WIDTH);
             if (widthMotion.value() == 0) widthMotion.reset(targetWidth);
             float width = widthMotion.update(targetWidth, 26, 1, delta);
             float visibleRows = 0;
             for (var animation : rows) {
                 visibleRows += animation.space();
             }
-            float listPadding = LIST_PADDING * Math.min(1, visibleRows);
-            float height = HEADER_HEIGHT + visibleRows * ROW_HEIGHT + listPadding * 2;
-            placement.updateAnchored(client, width, height, HEADER_HEIGHT);
+            float listPadding = layout.listPadding() * Math.min(1, visibleRows);
+            float height = layout.headerHeight() + visibleRows * layout.rowHeight() + listPadding * 2;
+            placement.updateAnchored(client, width, height, layout.headerHeight());
             float x = placement.x();
             float y = placement.y();
             int edges = placement.touchedEdges();
             HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, height, edges);
-            if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, height, CORNER_RADIUS);
-            renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, CORNER_RADIUS,
-                    ThemeColors.hudPanel(), HEADER_HEIGHT, ClickGuiStyle.bodyFill(), edges);
+            drawBackground(renderer, x, y, width, height, edges);
             try (var panelClip = renderer.clips.push(x, y, width, height)) {
-                title.draw("Effects", x + PADDING + HEADER_ICON + ICON_GAP, title.topInBox(y, HEADER_HEIGHT, TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
-                renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + PADDING,
-                        y + (HEADER_HEIGHT - HEADER_ICON) / 2, HEADER_ICON, AccentWave.text());
-
-                float rowY = y + HEADER_HEIGHT + listPadding;
+                float rowY = y + layout.headerHeight() + listPadding;
                 for (var animation : rows) {
                     var row = animation.row;
-                    float rowHeight = ROW_HEIGHT * animation.space();
+                    float rowHeight = layout.rowHeight() * animation.space();
                     try (var rowClip = renderer.clips.push(x, rowY, width, rowHeight)) {
-                        float iconX = x + PADDING;
-                        float iconY = rowY + (ROW_HEIGHT - ICON_SIZE) / 2;
+                        float iconX = x + layout.padding();
+                        float iconY = rowY + (layout.rowHeight() - layout.iconSize()) / 2;
                         if (reveal >= 0.999f && animation.space() >= 0.999f) {
-                            PixelSnap.push(graphics, iconX, iconY, ICON_SIZE);
+                            PixelSnap.push(graphics, iconX, iconY, layout.iconSize());
                         } else {
                             pose.pushMatrix();
-                            pose.translate(iconX + ICON_SIZE / 2, iconY + ICON_SIZE / 2);
-                            pose.scale(PixelSnap.ratio(scale, ICON_SIZE));
-                            pose.translate(-ICON_SIZE / 2, -ICON_SIZE / 2);
+                            pose.translate(iconX + layout.iconSize() / 2, iconY + layout.iconSize() / 2);
+                            pose.scale(PixelSnap.ratio(scale, layout.iconSize()));
+                            pose.translate(-layout.iconSize() / 2, -layout.iconSize() / 2);
                         }
                         try {
                             graphics.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(row.effect().getEffect()),
-                                    0, 0, (int) ICON_SIZE, (int) ICON_SIZE, Math.round(renderer.opacity() * 255) << 24 | 0xFFFFFF);
+                                    0, 0, (int) layout.iconSize(), (int) layout.iconSize(), Math.round(renderer.opacity() * 255) << 24 | 0xFFFFFF);
                         } finally {
                             pose.popMatrix();
                         }
-                        float nameWidth = width - PADDING * 2 - ICON_SIZE - ICON_GAP - TIMER_GAP - timerColumnWidth;
-                        float targetNameSize = FONT_SIZE * Math.min(1, Math.max(1, nameWidth)
-                                / Math.max(1, renderer.text.measure(row.name(), FONT_SIZE).width()));
+                        float nameWidth = width - layout.padding() * 2 - layout.iconSize() - layout.iconGap() - layout.timerGap() - timerColumnWidth;
+                        float targetNameSize = layout.fontSize() * Math.min(1, Math.max(1, nameWidth)
+                                / Math.max(1, renderer.text.measure(row.name(), layout.fontSize()).width()));
                         float nameSize = animation.active ? animation.textSize.update(targetNameSize, 26, 1, delta)
                                 : animation.textSize.value();
                         float nameTextWidth = renderer.text.measure(row.name(), nameSize).width();
-                        float nameX = x + PADDING + ICON_SIZE + ICON_GAP;
+                        float nameX = x + layout.padding() + layout.iconSize() + layout.iconGap();
                         try (var nameClip = renderer.clips.push(nameX, rowY, Math.max(1, nameWidth), rowHeight)) {
                             renderer.text.centeredInBox(row.name(), nameX,
-                                    rowY, nameTextWidth, ROW_HEIGHT, nameSize, ThemeColors.text());
+                                    rowY, nameTextWidth, layout.rowHeight(), nameSize, ThemeColors.text());
                         }
-                        float timerRight = x + width - PADDING;
+                        float timerRight = x + width - layout.padding();
                         try (var timerClip = renderer.clips.push(timerRight - timerColumnWidth, rowY, timerColumnWidth, rowHeight)) {
+                            animation.timer.resize(layout.fontSize());
                             animation.timer.update(renderer, row.timer(), delta);
                             animation.timer.drawRight(renderer, timerRight,
-                                    renderer.text.topInBox(rowY, ROW_HEIGHT, FONT_SIZE), (glyphX, glyphY) -> MUTED_TEXT);
+                                    renderer.text.topInBox(rowY, layout.rowHeight(), layout.fontSize()), (glyphX, glyphY) -> MUTED_TEXT);
                         }
                     }
                     rowY += rowHeight;
@@ -201,6 +193,36 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         } finally {
             pose.popMatrix();
         }
+    }
+
+    private float headerWidth(Renderer2D renderer) {
+        if (square()) return SquarePanel.titleWidth(renderer, name());
+        return UiTokens.PANEL_PADDING * 2 + HEADER_ICON + UiTokens.PANEL_ICON_GAP
+                + renderer.text.withFont(TextRenderer.Font.MEDIUM).measure("Effects", TITLE_SIZE).width();
+    }
+
+    private void drawBackground(Renderer2D renderer, float x, float y, float width, float height, int edges) {
+        if (square()) {
+            SquarePanel.draw(renderer, name(), x, y, width, height, edges, shadow.get());
+            return;
+        }
+        var layout = layout();
+        if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, height, layout.radius());
+        renderer.blur.frostedGlassWithHeader(renderer, Glass.HUD, x, y, width, height, layout.radius(),
+                ThemeColors.hudPanel(), layout.headerHeight(), ClickGuiStyle.bodyFill(), edges);
+        var title = renderer.text.withFont(TextRenderer.Font.MEDIUM);
+        title.draw("Effects", x + layout.padding() + HEADER_ICON + layout.iconGap(),
+                title.topInBox(y, layout.headerHeight(), TITLE_SIZE), TITLE_SIZE, ThemeColors.text());
+        renderer.textures.icon(Paradox.id("icons/hud/effect.png"), x + layout.padding(),
+                y + (layout.headerHeight() - HEADER_ICON) / 2, HEADER_ICON, AccentWave.text());
+    }
+
+    private boolean square() {
+        return SquarePanel.active(style);
+    }
+
+    private Layout layout() {
+        return square() ? SQUARE_LAYOUT : DEFAULT_LAYOUT;
     }
 
     private static String effectName(MobEffectInstance effect) {
@@ -214,7 +236,7 @@ public final class EffectsModule extends Module implements PlacedHudElement {
 
     @Override
     public float cornerRadius() {
-        return CORNER_RADIUS;
+        return layout().radius();
     }
 
     @Override
@@ -232,17 +254,26 @@ public final class EffectsModule extends Module implements PlacedHudElement {
         stopDragging();
     }
 
+    private record Layout(float minWidth, float padding, float headerHeight, float rowHeight, float iconSize,
+                          float iconGap, float timerGap, float fontSize, float radius) {
+        private float listPadding() {
+            return padding - (rowHeight - iconSize) / 2;
+        }
+    }
+
     private record EffectRow(MobEffectInstance effect, String name, String timer) {
     }
 
     private static final class EffectAnimation {
-        private final SpringAnimation textSize = new SpringAnimation(FONT_SIZE);
+        private final SpringAnimation textSize = new SpringAnimation();
         private final SpringAnimation size = new SpringAnimation();
-        private final DigitAnimation timer = new DigitAnimation(FONT_SIZE);
+        private final DigitAnimation timer;
         private EffectRow row;
         private boolean active = true;
 
-        private EffectAnimation(boolean expanded) {
+        private EffectAnimation(boolean expanded, float fontSize) {
+            textSize.reset(fontSize);
+            timer = new DigitAnimation(fontSize);
             if (expanded) size.reset(1);
         }
 

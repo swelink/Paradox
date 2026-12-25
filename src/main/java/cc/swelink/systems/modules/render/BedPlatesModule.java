@@ -6,10 +6,12 @@ import cc.swelink.renderer.BlurRenderer;
 import cc.swelink.renderer.DistanceScale;
 import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.Renderer2D;
+import cc.swelink.renderer.SquarePanel;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiTokens;
 import cc.swelink.settings.BooleanSetting;
+import cc.swelink.settings.ModeSetting;
 import cc.swelink.systems.modules.Category;
 import cc.swelink.systems.modules.Module;
 import cc.swelink.utils.hud.HudPlacement;
@@ -35,19 +37,18 @@ import java.util.List;
 public final class BedPlatesModule extends Module {
     private final boolean Bypass = true;
 
-    private static final float HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
-    private static final float PADDING = UiTokens.PANEL_PADDING;
     private static final float RADIUS = UiTokens.RADIUS_HUD;
-    private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private static final float ITEM_SIZE = 16;
-    private static final float ITEM_INSET = (HEIGHT - ITEM_SIZE) / 2;
-    private static final float TEXT_GAP = 6;
+    private static final Layout DEFAULT_LAYOUT = new Layout(0, UiTokens.PANEL_HEADER_HEIGHT, UiTokens.PANEL_PADDING,
+            UiTokens.TEXT_TITLE, 6);
+    private static final Layout SQUARE_LAYOUT = new Layout(SquarePanel.TITLE_HEIGHT, 22, 5, SquarePanel.TEXT_SIZE, 4);
     private static final float MIN_SCALE = 0.8f;
     private static final double LIFT = 0.3;
     private static final int MAX_LAYERS = 5;
     private static final int LAYER_SHARE = 3;
     private static final int REFRESH_TICKS = 5;
 
+    private final ModeSetting style = addSetting(SquarePanel.setting());
     private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
 
     private final BedScanner scanner = new BedScanner();
@@ -142,48 +143,74 @@ public final class BedPlatesModule extends Module {
     }
 
     private void draw(Renderer2D renderer, Plate plate, float centerX, float bottomY, float scale) {
-        float width = ITEM_INSET;
-        for (var cover : plate.blocks()) width += coverWidth(renderer, cover);
+        var layout = layout();
+        float width = layout.itemInset();
+        for (var cover : plate.blocks()) width += layout.coverWidth(renderer, cover);
+        if (square()) width = Math.max(width, SquarePanel.titleWidth(renderer, name()));
+        float height = layout.titleHeight() + layout.bodyHeight();
         var pose = renderer.graphics().pose();
         pose.pushMatrix();
         try {
             pose.translate(centerX, bottomY);
             pose.scale(scale);
-            pose.translate(-width / 2, -HEIGHT);
+            pose.translate(-width / 2, -height);
             BlurRenderer.endGroup(renderer);
-            if (shadow.get()) BlurRenderer.shadow(renderer, 0, 0, width, HEIGHT, RADIUS);
-            renderer.blur.frostedGlass(renderer, Glass.HUD, 0, 0, width, HEIGHT, RADIUS, ThemeColors.hudPanel());
-            drawCounts(renderer, plate);
+            drawBackground(renderer, width, height);
+            pose.translate(0, layout.titleHeight());
+            drawCounts(renderer, layout, plate);
             renderer.graphics().nextStratum();
-            drawItems(renderer, plate);
+            drawItems(renderer, layout, plate);
         } finally {
             pose.popMatrix();
         }
     }
 
-    private static void drawCounts(Renderer2D renderer, Plate plate) {
-        float x = ITEM_INSET;
+    private void drawBackground(Renderer2D renderer, float width, float height) {
+        if (square()) {
+            SquarePanel.draw(renderer, name(), 0, 0, width, height, 0, shadow.get());
+            return;
+        }
+        if (shadow.get()) BlurRenderer.shadow(renderer, 0, 0, width, height, RADIUS);
+        renderer.blur.frostedGlass(renderer, Glass.HUD, 0, 0, width, height, RADIUS, ThemeColors.hudPanel());
+    }
+
+    private static void drawCounts(Renderer2D renderer, Layout layout, Plate plate) {
+        float x = layout.itemInset();
+        float y = renderer.text.topInBox(0, layout.bodyHeight(), layout.fontSize());
         for (var cover : plate.blocks()) {
-            renderer.text.draw(cover.count(), x + ITEM_SIZE + TEXT_GAP, renderer.text.topInBox(0, HEIGHT, FONT_SIZE), FONT_SIZE,
-                    ThemeColors.text());
-            x += coverWidth(renderer, cover);
+            renderer.text.draw(cover.count(), x + ITEM_SIZE + layout.textGap(), y, layout.fontSize(), ThemeColors.text());
+            x += layout.coverWidth(renderer, cover);
         }
     }
 
-    private static void drawItems(Renderer2D renderer, Plate plate) {
+    private static void drawItems(Renderer2D renderer, Layout layout, Plate plate) {
         var graphics = renderer.graphics();
-        float x = ITEM_INSET;
+        float x = layout.itemInset();
         for (var cover : plate.blocks()) {
             graphics.pose().pushMatrix();
-            graphics.pose().translate(x, ITEM_INSET);
+            graphics.pose().translate(x, layout.itemInset());
             graphics.fakeItem(cover.stack(), 0, 0);
             graphics.pose().popMatrix();
-            x += coverWidth(renderer, cover);
+            x += layout.coverWidth(renderer, cover);
         }
     }
 
-    private static float coverWidth(Renderer2D renderer, Cover cover) {
-        return ITEM_SIZE + TEXT_GAP + renderer.text.measure(cover.count(), FONT_SIZE).width() + PADDING;
+    private boolean square() {
+        return SquarePanel.active(style);
+    }
+
+    private Layout layout() {
+        return square() ? SQUARE_LAYOUT : DEFAULT_LAYOUT;
+    }
+
+    private record Layout(float titleHeight, float bodyHeight, float padding, float fontSize, float textGap) {
+        private float itemInset() {
+            return (bodyHeight - ITEM_SIZE) / 2;
+        }
+
+        private float coverWidth(Renderer2D renderer, Cover cover) {
+            return ITEM_SIZE + textGap + renderer.text.measure(cover.count(), fontSize).width() + padding;
+        }
     }
 
     private record Layer(int size, List<Item> items) {

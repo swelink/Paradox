@@ -79,7 +79,11 @@ public final class BlurRenderer implements AutoCloseable {
     }
 
     public static void shadow(Renderer2D renderer, float x, float y, float width, float height, float radius) {
-        group(renderer);
+        shadow(renderer, Glass.HUD, x, y, width, height, radius);
+    }
+
+    public static void shadow(Renderer2D renderer, Glass glass, float x, float y, float width, float height, float radius) {
+        group(renderer, glass);
         renderer.sdf.shadow(x, y, width, height, radius);
     }
 
@@ -232,7 +236,11 @@ public final class BlurRenderer implements AutoCloseable {
     }
 
     public static synchronized void group(Renderer2D renderer) {
-        mark(renderer.graphics, Glass.HUD.downsample, Glass.HUD.passes);
+        group(renderer, Glass.HUD);
+    }
+
+    private static synchronized void group(Renderer2D renderer, Glass glass) {
+        mark(renderer.graphics, glass.downsample, glass.passes);
     }
 
     public static synchronized void endGroup(Renderer2D renderer) {

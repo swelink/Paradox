@@ -43,10 +43,6 @@ public final class ThemeColors {
         return theme().hudPanel;
     }
 
-    public static int hudHeader() {
-        return theme().hudHeader;
-    }
-
     public static int text() {
         return theme().text;
     }

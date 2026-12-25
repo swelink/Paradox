@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class DigitAnimation {
-    private final float fontSize;
+    private float fontSize;
     private String previous;
     private float digitWidth;
     private final List<Glyph> glyphs = new ArrayList<>();
@@ -15,6 +15,13 @@ public final class DigitAnimation {
 
     public DigitAnimation(float fontSize, float speed) {
         this(fontSize);
+    }
+
+    public void resize(float size) {
+        if (size == fontSize) return;
+        fontSize = size;
+        digitWidth = 0;
+        reset();
     }
 
     public void reset() {

@@ -1,7 +1,8 @@
 package cc.swelink.renderer;
 
 public enum Glass {
-    HUD(4, 4);
+    HUD(4, 4),
+    LIGHT(2, 1);
 
     final int downsample;
     final int passes;

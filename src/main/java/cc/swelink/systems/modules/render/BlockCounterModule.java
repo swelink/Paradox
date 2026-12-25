@@ -8,6 +8,7 @@ import cc.swelink.renderer.Glass;
 import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.Renderer2D;
 import cc.swelink.renderer.SpringAnimation;
+import cc.swelink.renderer.SquarePanel;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.renderer.UiTokens;
@@ -27,13 +28,14 @@ import net.minecraft.world.item.ItemStack;
 public final class BlockCounterModule extends Module implements PlacedHudElement {
     private final boolean Bypass = true;
 
+    private static final float SQUARE_HEIGHT = 22;
     private static final float HEIGHT = UiTokens.PANEL_HEADER_HEIGHT;
     private static final float PADDING = UiTokens.PANEL_PADDING;
     private static final float RADIUS = UiTokens.RADIUS_HUD;
     private static final float FONT_SIZE = UiTokens.TEXT_TITLE;
     private static final float ITEM_SIZE = 16;
-    private static final float ITEM_INSET = (HEIGHT - ITEM_SIZE) / 2;
     private static final float TEXT_GAP = 6;
+    private final ModeSetting style = addSetting(SquarePanel.setting());
     private final BooleanSetting shadow = addSetting(new BooleanSetting("Shadow", true));
     private final ModeSetting animation = addSetting(HudPopAnimation.setting());
     private final HudPlacement placement = new HudPlacement(0.5f, 0.65f, false).withCenterSnap();
@@ -76,7 +78,7 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
 
     @Override
     public float cornerRadius() {
-        return RADIUS;
+        return square() ? 0 : RADIUS;
     }
 
     @Override
@@ -103,20 +105,39 @@ public final class BlockCounterModule extends Module implements PlacedHudElement
 
     private void drawPanel(Minecraft client, GuiGraphicsExtractor graphics, int count, float reveal, float delta) {
         try (var renderer = new Renderer2D(graphics, TextRenderer.Font.MEDIUM)) {
+            float titleHeight = square() ? SquarePanel.TITLE_HEIGHT : 0;
+            float bodyHeight = square() ? SQUARE_HEIGHT : HEIGHT;
+            float height = titleHeight + bodyHeight;
+            float itemInset = (bodyHeight - ITEM_SIZE) / 2;
+            float fontSize = square() ? SquarePanel.TEXT_SIZE : FONT_SIZE;
+            digits.resize(fontSize);
             digits.update(renderer, Integer.toString(count), delta);
-            float textX = ITEM_INSET + ITEM_SIZE + TEXT_GAP;
-            float targetWidth = textX + digits.width() + PADDING;
+            float textX = itemInset + ITEM_SIZE + TEXT_GAP;
+            float targetWidth = textX + digits.width() + (square() ? SquarePanel.INSET : PADDING);
+            if (square()) targetWidth = Math.max(targetWidth, SquarePanel.titleWidth(renderer, name()));
             if (widthMotion.value() == 0) widthMotion.reset(targetWidth);
             float width = widthMotion.update(targetWidth, 26, 1, delta);
-            placement.updateAnchored(client, width, HEIGHT, HEIGHT);
+            placement.updateAnchored(client, width, height, height);
             float x = placement.x();
             float y = placement.y();
-            HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, HEIGHT, placement.touchedEdges());
-            if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, HEIGHT, RADIUS);
-            renderer.blur.frostedGlass(renderer, Glass.HUD, x, y, width, HEIGHT, RADIUS, ThemeColors.hudPanel());
-            digits.draw(renderer, x + textX, renderer.text.topInBox(y, HEIGHT, FONT_SIZE), (glyphX, glyphY) -> ThemeColors.text());
-            drawBlock(client, renderer, x + ITEM_INSET, y + ITEM_INSET);
+            HudPopAnimation.reveal(renderer, animation, reveal, x, y, width, height, placement.touchedEdges());
+            drawBackground(renderer, x, y, width, height);
+            digits.draw(renderer, x + textX, renderer.text.topInBox(y + titleHeight, bodyHeight, fontSize), (glyphX, glyphY) -> ThemeColors.text());
+            drawBlock(client, renderer, x + itemInset, y + titleHeight + itemInset);
         }
+    }
+
+    private void drawBackground(Renderer2D renderer, float x, float y, float width, float height) {
+        if (square()) {
+            SquarePanel.draw(renderer, name(), x, y, width, height, placement.touchedEdges(), shadow.get());
+            return;
+        }
+        if (shadow.get()) BlurRenderer.shadow(renderer, x, y, width, height, RADIUS);
+        renderer.blur.frostedGlass(renderer, Glass.HUD, x, y, width, height, RADIUS, ThemeColors.hudPanel());
+    }
+
+    private boolean square() {
+        return SquarePanel.active(style);
     }
 
     private void drawBlock(Minecraft client, Renderer2D renderer, float x, float y) {

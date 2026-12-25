@@ -8,6 +8,7 @@ import cc.swelink.renderer.HudPopAnimation;
 import cc.swelink.renderer.HudSegments;
 import cc.swelink.renderer.ParadoxLogo;
 import cc.swelink.renderer.Renderer2D;
+import cc.swelink.renderer.SquarePanel;
 import cc.swelink.renderer.TextRenderer;
 import cc.swelink.renderer.ThemeColors;
 import cc.swelink.settings.BooleanSetting;
@@ -28,10 +29,10 @@ public final class BrandModule extends Module implements PlacedHudElement {
 
     private static final Identifier USER_ICON = Paradox.id("icons/clickgui/player.png");
     private static final Identifier FPS_ICON = Paradox.id("icons/hud/chart.png");
-    private static final float HEIGHT = HudSegments.HEIGHT;
-    private static final float FONT_SIZE = HudSegments.FONT_SIZE;
     private static final float LOGO_HEIGHT = 12;
+    private static final float SQUARE_LOGO_HEIGHT = 9;
     private static final long FPS_INTERVAL = 250_000_000L;
+    private final ModeSetting style = addSetting(SquarePanel.setting());
     private final BooleanSetting fps = addSetting(new BooleanSetting("FPS", true));
     private final BooleanSetting ping = addSetting(new BooleanSetting("Ping", true));
     private final AccentSettings colors = new AccentSettings(this::addSetting);
@@ -40,8 +41,8 @@ public final class BrandModule extends Module implements PlacedHudElement {
     private final HudPlacement placement = new HudPlacement(0, 0, false).withCenterSnap();
     private final HudPopAnimation enablePop = new HudPopAnimation(animation);
     private final FrameClock clock = new FrameClock();
-    private final DigitAnimation fpsDigits = new DigitAnimation(FONT_SIZE);
-    private final DigitAnimation pingDigits = new DigitAnimation(FONT_SIZE);
+    private final DigitAnimation fpsDigits = new DigitAnimation(HudSegments.DEFAULT.fontSize());
+    private final DigitAnimation pingDigits = new DigitAnimation(HudSegments.DEFAULT.fontSize());
     private final LatencyTracker latency = new LatencyTracker();
     private String fpsText = "0";
     private long nextFpsUpdate;
@@ -97,7 +98,7 @@ public final class BrandModule extends Module implements PlacedHudElement {
 
     @Override
     public float cornerRadius() {
-        return HudSegments.RADIUS;
+        return segments().radius();
     }
 
     @Override
@@ -120,44 +121,64 @@ public final class BrandModule extends Module implements PlacedHudElement {
         nextFpsUpdate = now + FPS_INTERVAL;
     }
 
+    private boolean square() {
+        return SquarePanel.active(style);
+    }
+
+    private HudSegments segments() {
+        return square() ? HudSegments.SQUARE : HudSegments.DEFAULT;
+    }
+
+    private float logoHeight() {
+        return square() ? SQUARE_LOGO_HEIGHT : LOGO_HEIGHT;
+    }
+
     private void drawPanel(Minecraft client, Renderer2D renderer, float delta) {
         String name = client.player.getGameProfile().name();
+        var segments = segments();
+        fpsDigits.resize(segments.fontSize());
+        pingDigits.resize(segments.fontSize());
         fpsDigits.update(renderer, fpsText, delta);
         pingDigits.update(renderer, latency.label(client), delta);
-        float width = HudSegments.textWidth(ParadoxLogo.width(LOGO_HEIGHT))
-                - HudSegments.OVERLAP + HudSegments.width(renderer.text.measure(name, FONT_SIZE).width());
-        if (fps.get()) width += HudSegments.width(fpsDigits.width()) - HudSegments.OVERLAP;
-        if (ping.get()) width += HudSegments.textWidth(pingDigits.width()) - HudSegments.OVERLAP;
-        placement.updateAnchored(client, width, HEIGHT, HEIGHT);
+        float width = segments.textWidth(ParadoxLogo.width(logoHeight()))
+                - segments.overlap() + segments.width(renderer.text.measure(name, segments.fontSize()).width());
+        if (fps.get()) width += segments.width(fpsDigits.width()) - segments.overlap();
+        if (ping.get()) width += segments.textWidth(pingDigits.width()) - segments.overlap();
+        if (square()) width = Math.max(width, SquarePanel.titleWidth(renderer, name()));
+        placement.updateAnchored(client, width, segments.height(), segments.height());
         float x = placement.x();
         float y = placement.y();
-        enablePop.apply(renderer, x, y, width, HEIGHT, placement.touchedEdges());
-        HudSegments.background(renderer, x, y, width, placement.touchedEdges(), shadow.get());
+        enablePop.apply(renderer, x, y, width, segments.height(), placement.touchedEdges());
+        segments.background(renderer, name(), x, y, width, placement.touchedEdges(), shadow.get());
         float cursor = drawLogo(renderer, x, y);
-        if (fps.get()) cursor = drawFps(renderer, cursor - HudSegments.OVERLAP, y);
-        if (ping.get()) cursor = drawPing(renderer, cursor - HudSegments.OVERLAP, y);
-        drawName(renderer, name, cursor - HudSegments.OVERLAP, y);
+        if (fps.get()) cursor = drawFps(renderer, cursor - segments.overlap(), y);
+        if (ping.get()) cursor = drawPing(renderer, cursor - segments.overlap(), y);
+        drawName(renderer, name, cursor - segments.overlap(), y);
     }
 
     private float drawLogo(Renderer2D renderer, float x, float y) {
-        float logoWidth = ParadoxLogo.width(LOGO_HEIGHT);
-        ParadoxLogo.draw(renderer, HudSegments.textX(x), y + (HEIGHT - LOGO_HEIGHT) / 2, LOGO_HEIGHT, colors.primary());
-        return x + HudSegments.textWidth(logoWidth);
+        var segments = segments();
+        float logoWidth = ParadoxLogo.width(logoHeight());
+        ParadoxLogo.draw(renderer, segments.textX(x), segments.centerY(y, logoHeight()), logoHeight(), colors.primary());
+        return x + segments.textWidth(logoWidth);
     }
 
     private float drawFps(Renderer2D renderer, float x, float y) {
-        renderer.textures.icon(FPS_ICON, HudSegments.iconX(x), HudSegments.iconY(y), HudSegments.iconSize(), colors.primary());
-        fpsDigits.draw(renderer, HudSegments.contentX(x), HudSegments.contentY(renderer, y), (glyphX, glyphY) -> ThemeColors.text());
-        return x + HudSegments.width(fpsDigits.width());
+        var segments = segments();
+        renderer.textures.icon(FPS_ICON, segments.iconX(x), segments.iconY(y), segments.iconSize(), colors.primary());
+        fpsDigits.draw(renderer, segments.contentX(x), segments.contentY(renderer, y), (glyphX, glyphY) -> ThemeColors.text());
+        return x + segments.width(fpsDigits.width());
     }
 
     private float drawPing(Renderer2D renderer, float x, float y) {
-        pingDigits.draw(renderer, HudSegments.textX(x), HudSegments.contentY(renderer, y), (glyphX, glyphY) -> ThemeColors.text());
-        return x + HudSegments.textWidth(pingDigits.width());
+        var segments = segments();
+        pingDigits.draw(renderer, segments.textX(x), segments.contentY(renderer, y), (glyphX, glyphY) -> ThemeColors.text());
+        return x + segments.textWidth(pingDigits.width());
     }
 
     private void drawName(Renderer2D renderer, String name, float x, float y) {
-        renderer.textures.icon(USER_ICON, HudSegments.iconX(x), HudSegments.iconY(y), HudSegments.iconSize(), colors.primary());
-        renderer.text.draw(name, HudSegments.contentX(x), HudSegments.contentY(renderer, y), FONT_SIZE, ThemeColors.text());
+        var segments = segments();
+        renderer.textures.icon(USER_ICON, segments.iconX(x), segments.iconY(y), segments.iconSize(), colors.primary());
+        renderer.text.draw(name, segments.contentX(x), segments.contentY(renderer, y), segments.fontSize(), ThemeColors.text());
     }
 }

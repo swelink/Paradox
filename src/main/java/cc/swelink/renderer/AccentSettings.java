@@ -38,12 +38,12 @@ public final class AccentSettings {
         return is(THEME) ? ThemeColors.secondary() : primary();
     }
 
-    public int textPrimary() {
-        return is(THEME) ? ThemeColors.readable(primary()) : primary();
+    public int waveStart() {
+        return is(THEME) ? ThemeColors.waveStart() : colors.color(0);
     }
 
-    public int textSecondary() {
-        return is(THEME) ? ThemeColors.readable(secondary()) : secondary();
+    public int waveEnd() {
+        return is(THEME) ? ThemeColors.waveEnd() : colors.color(is(CUSTOM) ? 0 : 1);
     }
 
     private boolean is(String choice) {

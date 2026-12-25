@@ -32,6 +32,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.player.Input;
 
 import java.util.Arrays;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 public class ClickGuiModule extends Module {
     private static final String CUSTOM = "Custom";
     private static final String GRADIENT = "Gradient";
+    private static final float CUSTOM_SHADE = 0.4f;
 
     private final boolean Bypass = true;
 
@@ -149,25 +151,24 @@ public class ClickGuiModule extends Module {
     }
 
     public int primary() {
-        return fades() ? ThemeColors.wave(color(0), color(1), 0, ThemeColors.wavePhase()) : color(0);
+        return ThemeColors.wave(start(), end(), 0, ThemeColors.wavePhase());
     }
 
     public int secondary() {
-        return fades() ? ThemeColors.wave(color(0), color(1), 0, ThemeColors.wavePhase() + (float) Math.PI) : color(1);
+        return ThemeColors.wave(start(), end(), 0, ThemeColors.wavePhase() + (float) Math.PI);
     }
 
     public int accentColor() {
         return primary();
     }
 
-    private int color(int index) {
-        if (custom()) return colors.color(0);
-        if (gradient()) return colors.color(index);
-        return index == 0 ? theme().primary : theme().secondary;
+    public int start() {
+        return custom() || gradient() ? colors.color(0) : theme().primary;
     }
 
-    private boolean fades() {
-        return gradient() || !custom() && theme() == Theme.PARADOX;
+    public int end() {
+        if (custom()) return ARGB.scaleRGB(colors.color(0), CUSTOM_SHADE);
+        return gradient() ? colors.color(1) : theme().secondary;
     }
 
     private boolean custom() {

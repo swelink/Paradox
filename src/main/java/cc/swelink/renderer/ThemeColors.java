@@ -8,6 +8,8 @@ import net.minecraft.util.ARGB;
 public final class ThemeColors {
     private static final float READABLE_LUMA = 68;
     private static final float READABLE_PEAK = 170;
+    private static final float WAVE_SHADE = 0.75f;
+    private static final float WAVE_CONTRAST = 90;
 
     public static Theme theme() {
         return Paradox.MODULES.get(ClickGuiModule.class).theme();
@@ -19,6 +21,18 @@ public final class ThemeColors {
 
     public static int secondary() {
         return Paradox.MODULES.get(ClickGuiModule.class).secondary();
+    }
+
+    public static int waveStart() {
+        return readable(Paradox.MODULES.get(ClickGuiModule.class).start());
+    }
+
+    public static int waveEnd() {
+        int start = waveStart();
+        int end = readable(Paradox.MODULES.get(ClickGuiModule.class).end());
+        float contrast = Math.max(Math.abs(ARGB.red(start) - ARGB.red(end)),
+                Math.max(Math.abs(ARGB.green(start) - ARGB.green(end)), Math.abs(ARGB.blue(start) - ARGB.blue(end))));
+        return ARGB.scaleRGB(end, WAVE_SHADE + (1 - WAVE_SHADE) * Math.min(1, contrast / WAVE_CONTRAST));
     }
 
     public static boolean shadows() {

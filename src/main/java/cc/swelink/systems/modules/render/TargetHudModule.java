@@ -229,8 +229,8 @@ public final class TargetHudModule extends Module implements PlacedHudElement {
                     barY + HEALTH_BAR_HEIGHT + 1);
         }
         if (filled > 0) {
-            renderer.sdf.clippedRoundedRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, colors.primary(),
-                    barX - 1, barY - 1, barX + filled + (health >= 1 ? 1 : 0), barY + HEALTH_BAR_HEIGHT + 1);
+            renderer.sdf.waveRect(barX, barY, barWidth, HEALTH_BAR_HEIGHT, HEALTH_BAR_HEIGHT / 2, colors.waveStart(),
+                    colors.waveEnd(), ThemeColors.wavePhase(), barX - 1, barX + filled + (health >= 1 ? 1 : 0));
         }
         int displayedHealth = Math.max(player.isAlive() ? 1 : 0, Math.round(health * player.getMaxHealth()));
         healthDigits.update(renderer, Integer.toString(displayedHealth), delta);

@@ -23,6 +23,7 @@ public final class SdfPipeline {
     private static final float SHADOW_SIGMA = 7;
     private static final float SHADOW_REACH = SHADOW_SIGMA * 3.2f;
     private static final int SHADOW_ALPHA = 215;
+    private static final float WAVE_SLICE = 8;
     private static final int SHADOW_HOLLOW = FIXED_POINT_SCALE;
 
     private final Renderer2D renderer;
@@ -184,6 +185,18 @@ public final class SdfPipeline {
     public void clippedRoundedRect(float x, float y, float width, float height, float radius, int color,
                                    float left, float top, float right, float bottom) {
         clippedShape(x, y, width, height, corner(radius, width, height), color, FILL, left, top, right, bottom);
+    }
+
+    public void waveRect(float x, float y, float width, float height, float radius, int first, int second, float phase,
+                         float left, float right) {
+        if (!Renderer2D.drawable(x, y, width, height)) return;
+        int encodedRadius = fixed(corner(radius, width, height));
+        float end = Math.min(x + width + 1, right);
+        for (float slice = Math.max(x - 1, left); slice < end; slice += WAVE_SLICE) {
+            quad(x, y, width, height, encodedRadius, 0, 0, FILL,
+                    (px, py) -> ThemeColors.wave(first, second, px - x, phase),
+                    slice, y - 1, Math.min(slice + WAVE_SLICE, end), y + height + 1);
+        }
     }
 
     public void clippedCutout(float x, float y, float width, float height, float radius, int color,
